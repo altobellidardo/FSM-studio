@@ -1,0 +1,1019 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <script>
+    try {
+      var saved = localStorage.getItem('moore_studio_theme');
+      var wantsDark = saved ? saved === 'dark' : (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+      if (wantsDark) document.documentElement.classList.add('dark');
+    } catch(e) {}
+  </script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="color-scheme" content="light dark" />
+  <title>MooreStudio v4.0 — Editor de Máquinas de Estados de Moore</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script>
+    /* CLAVE del modo claro: sin esto las clases dark: siguen al sistema operativo y no al botón de tema */
+    tailwind.config = { darkMode: 'class' };
+  </script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js"></script>
+  <script>window.lucide = window.lucide || { createIcons: function () {} };</script>
+  <!-- jsPDF for direct PDF generation -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <!-- Google Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="./css/styles.css" />
+</head>
+
+<body class="relative w-screen h-screen overflow-hidden select-none bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-100">
+
+<!-- ================= TOP HEADER BAR ================= -->
+  <header class="fixed top-3 left-3 right-3 z-30 flex items-center justify-between pointer-events-none gap-2 flex-wrap">
+    <!-- Left Group: Undo/Redo, Timeline, Grid, Smart Guides, Tools (Search, Table, Pres), Theme -->
+    <div class="flex items-center gap-1 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200/90 dark:border-slate-800/90 shadow-lg rounded-2xl p-1.5 pointer-events-auto">
+      <button id="btn-undo" title="Deshacer (Ctrl+Z)" class="p-2.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 disabled:opacity-35 transition flex items-center justify-center">
+        <i data-lucide="undo-2" class="w-4 h-4"></i>
+      </button>
+      <button id="btn-redo" title="Rehacer (Ctrl+Y)" class="p-2.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 disabled:opacity-35 transition flex items-center justify-center">
+        <i data-lucide="redo-2" class="w-4 h-4"></i>
+      </button>
+
+      <!-- History Visual Timeline Button -->
+      <button id="btn-history-timeline" title="Línea de tiempo / Historial visual" class="p-2.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition flex items-center justify-center">
+        <i data-lucide="history" class="w-4 h-4 text-indigo-600 dark:text-indigo-400"></i>
+      </button>
+
+      <div class="h-6 w-px bg-slate-200 dark:bg-slate-700 mx-0.5"></div>
+
+      <!-- Snap to Grid Toggle -->
+      <button id="btn-snap" title="Imantar a la grilla (Activo)" class="flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 transition active:scale-95">
+        <i data-lucide="magnet" class="w-3.5 h-3.5"></i>
+        <span class="hidden xl:inline text-[11px]">Imantar</span>
+      </button>
+
+      <!-- Smart Guides Toggle (Dynamic active/inactive style) -->
+      <button id="btn-smart-guides" title="Guías inteligentes" class="flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-pink-50 dark:bg-pink-950/40 text-pink-700 dark:text-pink-300 border border-pink-200 dark:border-pink-800 transition active:scale-95">
+        <i data-lucide="ruler" class="w-3.5 h-3.5"></i>
+        <span class="hidden xl:inline text-[11px]">Guías</span>
+      </button>
+
+      <!-- Grid Mode Cycle Button (Líneas -> Puntos -> Sin grilla) -->
+      <button id="btn-grid-cycle" title="Estilo de grilla: Líneas" class="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition">
+        <i id="icon-grid-cycle" data-lucide="grid" class="w-4 h-4"></i>
+      </button>
+
+      <div class="h-6 w-px bg-slate-200 dark:bg-slate-700 mx-0.5"></div>
+
+      <!-- Compact Search & Rename States Button -->
+      <button id="btn-open-search" title="Buscar y renombrar estados (Ctrl+F)" class="flex items-center gap-1 px-2 py-1.5 rounded-xl text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+        <i data-lucide="search" class="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400"></i>
+        <span class="hidden md:inline">Buscar</span>
+      </button>
+
+      <!-- Compact Moore Transition Table Button -->
+      <button id="btn-open-table" title="Tabla de Transiciones de Moore" class="flex items-center gap-1 px-2 py-1.5 rounded-xl text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+        <i data-lucide="table-2" class="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400"></i>
+        <span class="hidden md:inline">Tabla</span>
+      </button>
+
+      <!-- Presentation Mode Button -->
+      <button id="btn-presentation-mode" title="Modo Presentación (F5 o P)" class="flex items-center gap-1 px-2 py-1.5 rounded-xl text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+        <i data-lucide="play" class="w-3.5 h-3.5 text-rose-500 fill-rose-500"></i>
+        <span class="hidden md:inline">Presentar</span>
+      </button>
+
+      <!-- Validator & Simulator -->
+      <button id="btn-open-validator" title="Validar la máquina de Moore" class="flex items-center gap-1 px-2 py-1.5 rounded-xl text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+        <i data-lucide="shield-check" class="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400"></i>
+        <span class="hidden md:inline">Validar</span>
+      </button>
+      <button id="btn-open-simulator" title="Simular una palabra de entrada" class="flex items-center gap-1 px-2 py-1.5 rounded-xl text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+        <i data-lucide="play-circle" class="w-3.5 h-3.5 text-amber-600 dark:text-amber-400"></i>
+        <span class="hidden md:inline">Simular</span>
+      </button>
+
+      <div class="h-6 w-px bg-slate-200 dark:bg-slate-700 mx-0.5"></div>
+
+      <!-- Theme Button -->
+      <button id="btn-theme" title="Modo oscuro / claro" class="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition">
+        <i data-lucide="moon" class="i-moon w-4 h-4"></i>
+        <i data-lucide="sun" class="i-sun w-4 h-4"></i>
+      </button>
+    </div>
+
+    <!-- Right Group: Drafts, Open JSON, Unified Export -->
+    <div class="flex items-center gap-1.5 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200/90 dark:border-slate-800/90 shadow-lg rounded-2xl p-1.5 pointer-events-auto relative">
+      <button id="btn-project" title="Proyecto: borradores, nuevo y ejemplo" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+        <i data-lucide="files" class="w-4 h-4 text-amber-500"></i>
+        <span id="draft-name" class="hidden sm:inline max-w-[120px] truncate">Borrador</span>
+        <span id="draft-dot" title="Guardado automático" class="w-2 h-2 rounded-full bg-emerald-500"></span>
+        <span id="save-status" class="hidden xl:inline text-[10px] font-normal text-slate-400 dark:text-slate-500 whitespace-nowrap"></span>
+      </button>
+
+      <div class="h-6 w-px bg-slate-200 dark:bg-slate-700 mx-0.5"></div>
+
+      <label for="file-load-json" title="Abrir archivo de proyecto (.json)" class="cursor-pointer flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+        <i data-lucide="folder-open" class="w-4 h-4 text-amber-600"></i>
+        <span class="hidden md:inline text-[11px]">Abrir</span>
+      </label>
+      <input type="file" id="file-load-json" accept=".json" class="hidden" />
+
+      <!-- Unified Export Dropdown Button -->
+      <div class="relative">
+        <button id="btn-export-menu" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 active:scale-95 transition shadow-sm">
+          <i data-lucide="download" class="w-4 h-4"></i>
+          <span>Exportar</span>
+          <i data-lucide="chevron-down" class="w-3 h-3 opacity-80"></i>
+        </button>
+
+        <!-- Dropdown Menu -->
+        <div id="export-dropdown" class="hidden absolute right-0 mt-2 w-64 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200 dark:border-slate-800 shadow-2xl rounded-2xl p-1.5 z-50 space-y-0.5">
+          <div class="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">Imagen y Documento</div>
+          <button data-exp="png-white" class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition text-left">
+            <i data-lucide="image" class="w-4 h-4 text-emerald-500 shrink-0"></i>
+            <div>
+              <div>PNG (Fondo blanco)</div>
+              <div class="text-[10px] font-normal text-slate-400">Alta resolución para informes</div>
+            </div>
+          </button>
+          <button data-exp="png-trans" class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition text-left">
+            <i data-lucide="sparkles" class="w-4 h-4 text-sky-500 shrink-0"></i>
+            <div>
+              <div>PNG (Fondo transparente)</div>
+              <div class="text-[10px] font-normal text-slate-400">Sin fondo para presentaciones</div>
+            </div>
+          </button>
+          <button data-exp="svg" class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition text-left">
+            <i data-lucide="pen-tool" class="w-4 h-4 text-purple-500 shrink-0"></i>
+            <div>
+              <div>SVG (Vectorial)</div>
+              <div class="text-[10px] font-normal text-slate-400">Escalable sin pérdida de calidad</div>
+            </div>
+          </button>
+          <button data-exp="pdf" class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition text-left">
+            <i data-lucide="file-text" class="w-4 h-4 text-rose-500 shrink-0"></i>
+            <div>
+              <div>Documento PDF Vectorial</div>
+              <div class="text-[10px] font-normal text-slate-400">100% vectorial nativo (jsPDF)</div>
+            </div>
+          </button>
+          <div class="h-px bg-slate-200 dark:bg-slate-800 my-1"></div>
+          <div class="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Archivo Editable</div>
+          <button data-exp="json" class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition text-left">
+            <i data-lucide="save" class="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0"></i>
+            <div>
+              <div>Proyecto (.moore.json)</div>
+              <div class="text-[10px] font-normal text-slate-400">Compatible v1.x, v2.x, v3.4 y v4.0</div>
+            </div>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ================= EYEDROPPER FALLBACK BANNER ================= -->
+  <div id="eyedropper-banner" class="hidden fixed top-20 left-1/2 -translate-x-1/2 z-50 bg-indigo-600 text-white px-4 py-2 rounded-full shadow-xl text-xs font-semibold items-center gap-2.5">
+    <i data-lucide="pipette" class="w-4 h-4"></i>
+    <span>Tocá cualquier elemento del lienzo para copiar su color</span>
+    <button id="btn-cancel-eyedropper" class="ml-1 px-2 py-0.5 rounded-full bg-white/20 hover:bg-white/30 text-[11px]">Cancelar (Esc)</button>
+  </div>
+
+  <!-- ================= MAIN INFINITE SVG WORKSPACE ================= -->
+  <div id="canvas-container" class="w-full h-full relative overflow-hidden">
+    <svg id="main-svg" class="w-full h-full block" xmlns="http://www.w3.org/2000/svg">
+      <defs id="svg-defs">
+        <!-- Lines Grid Pattern -->
+        <pattern id="minor-grid" width="25" height="25" patternUnits="userSpaceOnUse">
+          <path d="M 25 0 L 0 0 0 25" fill="none" stroke="#F1F5F9" stroke-width="1" />
+        </pattern>
+        <pattern id="major-grid" width="125" height="125" patternUnits="userSpaceOnUse">
+          <rect width="125" height="125" fill="url(#minor-grid)" />
+          <path d="M 125 0 L 0 0 0 125" fill="none" stroke="#E2E8F0" stroke-width="1.4" />
+        </pattern>
+        <!-- Dots Grid Pattern -->
+        <pattern id="dots-grid" width="25" height="25" patternUnits="userSpaceOnUse">
+          <circle cx="12.5" cy="12.5" r="1.3" />
+        </pattern>
+      </defs>
+
+      <!-- Infinite Background & Grid -->
+      <rect id="bg-white-rect" width="100%" height="100%" fill="var(--bg-canvas)" />
+      <g id="grid-transform-layer">
+        <rect id="infinite-grid-rect" x="-50000" y="-50000" width="100000" height="100000" fill="url(#major-grid)" />
+      </g>
+
+      <!-- Main Diagram Viewport Group (Panned & Zoomed) -->
+      <g id="viewport">
+        <!-- Layer 1: Back Annotations (Group Boxes, Shapes) -->
+        <g id="annotations-back-layer"></g>
+        <!-- Layer 2: Transitions -->
+        <g id="transitions-layer"></g>
+        <!-- Layer 3: Temp Connections & Marquee -->
+        <g id="temp-connection-layer"></g>
+        <!-- Layer 4: States -->
+        <g id="states-layer"></g>
+        <!-- Layer 5: Front Annotations (Sticky notes, Free text) -->
+        <g id="annotations-front-layer"></g>
+        <!-- Layer 6: Interactive Handles -->
+        <g id="handles-layer"></g>
+        <!-- Layer 7: Smart Guides dynamic lines -->
+        <g id="smart-guides-layer"></g>
+      </g>
+    </svg>
+  </div>
+
+  <!-- ================= BOTTOM TOOLBAR ================= -->
+  <div id="bottom-toolbar" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-30 flex items-center gap-1 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200/90 dark:border-slate-800/90 shadow-2xl rounded-2xl p-1.5 pointer-events-auto">
+    <button data-mode="select" title="Seleccionar / Mover (V / S)" aria-label="Seleccionar / Mover" class="mode-btn on w-11 h-11 flex items-center justify-center rounded-xl transition-all bg-indigo-600 text-white shadow-md text-slate-800 dark:text-slate-100">
+      <i data-lucide="mouse-pointer" class="w-5 h-5"></i>
+    </button>
+    <button data-mode="add-state" title="Agregar estado" aria-label="Agregar estado" class="mode-btn w-11 h-11 flex items-center justify-center rounded-xl transition-all text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800">
+      <i data-lucide="plus-circle" class="w-5 h-5 text-emerald-600 dark:text-emerald-400"></i>
+    </button>
+    <button data-mode="connect" title="Conectar flecha" aria-label="Conectar flecha" class="mode-btn w-11 h-11 flex items-center justify-center rounded-xl transition-all text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800">
+      <i data-lucide="git-commit-horizontal" class="w-5 h-5 text-amber-600 dark:text-amber-400"></i>
+    </button>
+    <button data-mode="pan" title="Desplazar lienzo" aria-label="Desplazar lienzo" class="mode-btn w-11 h-11 flex items-center justify-center rounded-xl transition-all text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800">
+      <i data-lucide="hand" class="w-5 h-5 text-sky-600 dark:text-sky-400"></i>
+    </button>
+
+    <div class="h-6 w-px bg-slate-200 dark:bg-slate-700 mx-0.5"></div>
+
+    <!-- Annotations Menu Button -->
+    <div class="relative">
+      <button id="btn-annotation-menu" title="Anotaciones y Subdiagramas" aria-label="Anotaciones" class="w-11 h-11 flex items-center justify-center rounded-xl transition-all text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800">
+        <i data-lucide="shapes" class="w-5 h-5 text-purple-600 dark:text-purple-400"></i>
+      </button>
+
+      <!-- Annotations Dropdown Popover -->
+      <div id="annotation-dropdown" class="hidden absolute bottom-14 left-1/2 -translate-x-1/2 w-64 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200 dark:border-slate-800 shadow-2xl rounded-2xl p-1.5 z-50 space-y-1">
+        <div class="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Insertar en Lienzo</div>
+        <button data-add-ann="group-box" class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition text-left">
+          <i data-lucide="folder-archive" class="w-4 h-4 text-indigo-500 shrink-0"></i>
+          <div>
+            <div>Subdiagrama Plegable</div>
+            <div class="text-[10px] font-normal text-slate-400">Caja colapsable con arrastre en conjunto</div>
+          </div>
+        </button>
+        <button data-add-ann="sticky" class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition text-left">
+          <i data-lucide="file-edit" class="w-4 h-4 text-amber-500 shrink-0"></i>
+          <div>
+            <div>Nota Adhesiva</div>
+            <div class="text-[10px] font-normal text-slate-400">Tarjeta con texto multilínea</div>
+          </div>
+        </button>
+        <button data-add-ann="text" class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition text-left">
+          <i data-lucide="type" class="w-4 h-4 text-emerald-500 shrink-0"></i>
+          <div>
+            <div>Texto Libre / Título</div>
+            <div class="text-[10px] font-normal text-slate-400">Etiqueta escalable (ej. Σ = {0, 1})</div>
+          </div>
+        </button>
+        <button data-add-ann="shape" class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition text-left">
+          <i data-lucide="shapes" class="w-4 h-4 text-rose-500 shrink-0"></i>
+          <div>
+            <div>Forma Geométrica</div>
+            <div class="text-[10px] font-normal text-slate-400">Rectángulo, Elipse o Rombo</div>
+          </div>
+        </button>
+      </div>
+    </div>
+
+    <div class="h-6 w-px bg-slate-200 dark:bg-slate-700 mx-0.5"></div>
+
+    <button id="btn-multi" title="Selección múltiple (Shift + clic, o arrastrar marco)" aria-label="Selección múltiple" class="w-11 h-11 flex items-center justify-center rounded-xl transition-all text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800">
+      <i data-lucide="box-select" class="w-5 h-5 text-indigo-600 dark:text-indigo-400"></i>
+    </button>
+    <button id="btn-copy" title="Copiar selección (Ctrl+C)" aria-label="Copiar" class="w-11 h-11 flex items-center justify-center rounded-xl transition-all text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800">
+      <i data-lucide="copy" class="w-5 h-5"></i>
+    </button>
+    <button id="btn-paste" title="Pegar (Ctrl+V)" aria-label="Pegar" class="w-11 h-11 flex items-center justify-center rounded-xl transition-all text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-35">
+      <i data-lucide="clipboard-paste" class="w-5 h-5"></i>
+    </button>
+  </div>
+
+  <!-- ================= BOTTOM LEFT MINIMAP & ZOOM CONTROLS ================= -->
+  <div id="minimap-panel" style="width: 220px; height: 150px;" class="fixed bottom-20 left-4 z-20 flex flex-col bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200 dark:border-slate-800 shadow-xl rounded-2xl overflow-hidden select-none">
+    <div class="flex items-center justify-between px-2.5 py-1.5 bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-800 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+      <div class="flex items-center gap-1.5">
+        <i data-lucide="map" class="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400"></i>
+        <span>Minimapa</span>
+      </div>
+      <button id="btn-hide-minimap" title="Ocultar minimapa" class="p-1 rounded hover:bg-slate-200/70 dark:hover:bg-slate-700 text-slate-500 transition">
+        <i data-lucide="chevron-down" class="w-3.5 h-3.5"></i>
+      </button>
+    </div>
+    <div class="relative flex-1 w-full h-full overflow-hidden">
+      <svg id="minimap-svg" class="w-full h-full block bg-slate-50/60 dark:bg-slate-950/60 cursor-pointer" xmlns="http://www.w3.org/2000/svg">
+        <g id="minimap-content"></g>
+        <rect id="minimap-viewport-rect" fill="rgba(99, 102, 241, 0.12)" stroke="#6366F1" stroke-width="1.5" rx="2" />
+      </svg>
+      <div id="minimap-resize-handle" title="Arrastrar para redimensionar" class="absolute top-0 right-0 w-6 h-6 cursor-nesw-resize flex items-start justify-end p-1 text-slate-400 hover:text-indigo-600 z-10">
+        <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6">
+          <path d="M 2 1 L 9 1 L 9 8" />
+          <path d="M 5 4 L 9 1" />
+        </svg>
+      </div>
+    </div>
+  </div>
+
+  <div id="zoom-controls" class="fixed bottom-4 left-4 z-20 flex items-center gap-1 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200/90 dark:border-slate-800/90 shadow-lg rounded-2xl p-1 pointer-events-auto">
+    <button id="btn-toggle-minimap-btn" title="Mostrar/Ocultar Minimapa" class="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition">
+      <i data-lucide="map" class="w-4 h-4"></i>
+    </button>
+    <div class="h-5 w-px bg-slate-200 dark:bg-slate-700 mx-0.5"></div>
+    <button id="btn-zoom-out" title="Alejar (Ctrl+-)" class="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition">
+      <i data-lucide="minus" class="w-4 h-4"></i>
+    </button>
+    <button id="btn-zoom-reset" title="Restablecer zoom (100%)" class="px-2 py-1 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 transition min-w-[50px] text-center">
+      100%
+    </button>
+    <button id="btn-zoom-in" title="Acercar (Ctrl++)" class="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition">
+      <i data-lucide="plus" class="w-4 h-4"></i>
+    </button>
+    <button id="btn-zoom-fit" title="Encuadrar todo el diagrama" class="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition">
+      <i data-lucide="maximize" class="w-4 h-4 text-indigo-600 dark:text-indigo-400"></i>
+    </button>
+  </div>
+
+  <!-- ================= PRESENTATION BOTTOM CONTROLLER ================= -->
+  <div id="presentation-bar" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 items-center gap-3 bg-slate-900/90 text-white backdrop-blur-md px-5 py-2.5 rounded-2xl shadow-2xl border border-slate-700">
+    <button id="btn-pres-prev" title="Vista anterior (←)" class="p-2 rounded-xl hover:bg-slate-800 active:scale-95 transition">
+      <i data-lucide="chevron-left" class="w-5 h-5"></i>
+    </button>
+    <div class="flex items-center gap-2">
+      <select id="pres-views-select" class="bg-slate-800 text-white text-xs font-medium rounded-lg px-2.5 py-1.5 border border-slate-700 focus:outline-none focus:ring-1 focus:ring-indigo-500">
+        <option value="">Vista general</option>
+      </select>
+      <button id="btn-pres-save-view" title="Guardar vista actual de cámara" class="p-1.5 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white transition">
+        <i data-lucide="bookmark-plus" class="w-4 h-4"></i>
+      </button>
+    </div>
+    <button id="btn-pres-next" title="Vista siguiente (→ o Espacio)" class="p-2 rounded-xl hover:bg-slate-800 active:scale-95 transition">
+      <i data-lucide="chevron-right" class="w-5 h-5"></i>
+    </button>
+    <div class="h-5 w-px bg-slate-700 mx-1"></div>
+    <button id="btn-pres-fit" title="Encuadrar diagrama" class="p-2 rounded-xl hover:bg-slate-800 text-slate-300 hover:text-white transition">
+      <i data-lucide="maximize" class="w-4 h-4"></i>
+    </button>
+    <button id="btn-pres-exit" title="Salir del Modo Presentación (Esc)" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-xs font-semibold text-white transition active:scale-95 ml-2">
+      <i data-lucide="x" class="w-4 h-4"></i>
+      <span>Salir</span>
+    </button>
+  </div>
+
+  <!-- ================= VISUAL HISTORY (TIMELINE) DRAWER ================= -->
+  <div id="history-drawer" class="closed fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 shadow-2xl p-3 flex flex-col gap-2 max-h-52">
+    <div class="flex items-center justify-between px-2">
+      <div class="flex items-center gap-2">
+        <i data-lucide="history" class="w-4 h-4 text-indigo-600 dark:text-indigo-400"></i>
+        <span class="text-xs font-bold text-slate-800 dark:text-slate-100 uppercase tracking-wider">Historial Visual de Cambios</span>
+        <span id="history-step-count" class="text-[11px] text-slate-500">0 pasos</span>
+      </div>
+      <button id="btn-close-history-drawer" title="Cerrar línea de tiempo" class="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500">
+        <i data-lucide="chevron-down" class="w-4 h-4"></i>
+      </button>
+    </div>
+    <div id="history-timeline-track" class="flex items-center gap-3 overflow-x-auto custom-scroll pb-2 px-1">
+      <!-- Dynamic Step Cards -->
+    </div>
+  </div>
+
+  <!-- ================= RIGHT INSPECTOR PANEL (HIDDEN BY DEFAULT WHEN NOTHING SELECTED) ================= -->
+  <aside id="inspector-panel" class="hidden fixed top-16 right-4 z-20 w-80 max-h-[calc(100vh-5.5rem)] overflow-y-auto custom-scroll bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200 dark:border-slate-800 shadow-xl rounded-2xl p-4 transition-all pointer-events-auto">
+
+    <!-- State Inspector Tab -->
+    <div id="insp-state" class="hidden space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2">
+        <div class="flex items-center gap-2">
+          <span class="w-3 h-3 rounded-full bg-emerald-500"></span>
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">Estado de Moore</h3>
+        </div>
+        <button id="btn-delete-state" title="Eliminar estado (Supr / Backspace)" class="p-1.5 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg transition">
+          <i data-lucide="trash-2" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">Nombre / Identificador</label>
+          <input type="text" id="inp-state-name" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-mono font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-800 dark:text-slate-100" placeholder="ej. q0" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">Salida de Moore</label>
+          <input type="text" id="inp-state-output" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-mono font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-800 dark:text-slate-100" placeholder="ej. 0 o 1" />
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1.5">Formato Visual</label>
+        <div class="grid grid-cols-2 gap-1.5">
+          <button id="btn-fmt-split" class="px-2 py-1.5 rounded-xl text-xs font-semibold border transition text-center">
+            Clásico (q / λ)
+          </button>
+          <button id="btn-fmt-inline" class="px-2 py-1.5 rounded-xl text-xs font-semibold border transition text-center">
+            En línea (q / λ)
+          </button>
+        </div>
+      </div>
+
+      <div class="space-y-2 pt-1 border-t border-slate-200 dark:border-slate-800">
+        <label class="flex items-center justify-between text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer">
+          <span>Estado Inicial</span>
+          <input type="checkbox" id="chk-state-initial" class="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500" />
+        </label>
+        <div id="box-initial-dir" class="hidden pl-2">
+          <label class="block text-[11px] text-slate-500 mb-1">Dirección de flecha inicial</label>
+          <select id="sel-initial-dir" class="w-full px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-800 dark:text-slate-100">
+            <option value="left">Desde la Izquierda</option>
+            <option value="top">Desde Arriba</option>
+            <option value="right">Desde la Derecha</option>
+            <option value="bottom">Desde Abajo</option>
+          </select>
+        </div>
+        <label class="flex items-center justify-between text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer">
+          <span>Estado Final / Aceptación</span>
+          <input type="checkbox" id="chk-state-final" class="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500" />
+        </label>
+      </div>
+
+      <!-- State Radius with Slider AND Manual Number Input -->
+      <div class="pt-2 border-t border-slate-200 dark:border-slate-800 space-y-1.5">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold text-slate-600 dark:text-slate-300">Radio del círculo</span>
+          <span class="text-[10px] text-slate-400 font-mono">(26 - 95 px)</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <input type="range" id="rng-state-radius" min="26" max="95" class="flex-1 accent-indigo-600" />
+          <input type="number" id="num-state-radius" min="26" max="95" class="w-16 px-1.5 py-1 text-center text-xs font-mono font-semibold rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100" />
+        </div>
+      </div>
+
+      <div class="pt-2 border-t border-slate-200 dark:border-slate-800 space-y-2">
+        <span class="text-xs font-semibold text-slate-600 dark:text-slate-300 block mb-1">Colores del Estado</span>
+        <div class="grid grid-cols-3 gap-2 text-center text-[10px] text-slate-500">
+          <div>
+            <div class="mb-1">Fondo</div>
+            <button id="col-state-fill" data-cp="#FFFFFF" class="cp-btn mx-auto"></button>
+          </div>
+          <div>
+            <div class="mb-1">Borde</div>
+            <button id="col-state-stroke" data-cp="#1E293B" class="cp-btn mx-auto"></button>
+          </div>
+          <div>
+            <div class="mb-1">Texto</div>
+            <button id="col-state-text" data-cp="#0F172A" class="cp-btn mx-auto"></button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Transition Inspector Tab -->
+    <div id="insp-trans" class="hidden space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2">
+        <div class="flex items-center gap-2">
+          <span class="w-3 h-3 rounded-full bg-amber-500"></span>
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">Transición / Flecha</h3>
+        </div>
+        <button id="btn-delete-trans" title="Eliminar flecha (Supr / Backspace)" class="p-1.5 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg transition">
+          <i data-lucide="trash-2" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div>
+        <label class="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">Condición de entrada</label>
+        <input type="text" id="inp-trans-label" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-mono font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-800 dark:text-slate-100" placeholder="ej. 0, 1 o 0/1" />
+      </div>
+
+      <!-- Actions: Straighten & Reverse -->
+      <div class="grid grid-cols-2 gap-2">
+        <button id="btn-reset-curve" class="flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700/60 active:scale-95 transition shadow-sm">
+          <i data-lucide="minimize-2" class="w-4 h-4 text-indigo-600 dark:text-indigo-400"></i>
+          <span>Enderezar</span>
+        </button>
+        <button id="btn-reverse-trans" class="flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700/60 active:scale-95 transition shadow-sm">
+          <i data-lucide="arrow-left-right" class="w-4 h-4 text-amber-600 dark:text-amber-400"></i>
+          <span>Invertir</span>
+        </button>
+      </div>
+
+      <div>
+        <label class="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">Grosor de trazo</label>
+        <select id="sel-trans-width" class="w-full px-2 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-800 dark:text-slate-100">
+          <option value="1.5">Fino (1.5px)</option>
+          <option value="2.5">Normal (2.5px)</option>
+          <option value="4">Grueso (4px)</option>
+        </select>
+      </div>
+
+      <!-- Transition Label Size with Slider AND Number Input -->
+      <div>
+        <div class="flex items-center justify-between mb-1">
+          <label class="text-[11px] font-semibold text-slate-600 dark:text-slate-300">Tamaño de etiqueta</label>
+          <span class="text-[10px] text-slate-400 font-mono">(10 - 32 px)</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <input type="range" id="rng-trans-labelsize" min="10" max="32" step="0.5" class="flex-1 accent-indigo-600" />
+          <input type="number" id="inp-trans-labelsize" min="10" max="32" step="0.5" class="w-16 px-1.5 py-1 text-center text-xs font-mono font-semibold rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100" />
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer pt-1">
+        <span>Línea Punteada</span>
+        <input type="checkbox" id="chk-trans-dashed" class="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500" />
+      </div>
+
+      <div class="pt-2 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <span class="text-xs font-semibold text-slate-600 dark:text-slate-300">Color de la flecha</span>
+        <button id="col-trans-color" data-cp="#1E293B" class="cp-btn"></button>
+      </div>
+    </div>
+
+    <!-- Annotation Inspector Tab -->
+    <div id="insp-ann" class="hidden space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2">
+        <div class="flex items-center gap-2">
+          <span class="w-3 h-3 rounded-full bg-purple-500"></span>
+          <h3 id="ann-type-title" class="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">Anotación</h3>
+        </div>
+        <button id="btn-delete-ann" title="Eliminar elemento" class="p-1.5 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg transition">
+          <i data-lucide="trash-2" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div id="ann-field-title-box">
+        <label class="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">Título del Subdiagrama</label>
+        <input type="text" id="inp-ann-title" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500" placeholder="Nombre de la subrutina o grupo" />
+      </div>
+
+      <div id="ann-field-text-box">
+        <label class="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">Contenido de Texto</label>
+        <textarea id="inp-ann-text" rows="3" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 font-sans" placeholder="Escribí notas o fórmulas..."></textarea>
+      </div>
+
+      <div id="ann-field-shape-box" class="hidden">
+        <label class="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">Forma Geométrica</label>
+        <select id="sel-ann-shape" class="w-full px-2 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-800 dark:text-slate-100">
+          <option value="rect">Rectángulo</option>
+          <option value="ellipse">Elipse / Círculo</option>
+          <option value="diamond">Rombo / Decisión</option>
+        </select>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+        <div>
+          <label class="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1 text-center">Fondo</label>
+          <button id="col-ann-fill" data-cp="#FFFFFF" class="cp-btn mx-auto"></button>
+        </div>
+        <div>
+          <label class="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1 text-center">Borde / Trazo</label>
+          <button id="col-ann-stroke" data-cp="#6366F1" class="cp-btn mx-auto"></button>
+        </div>
+      </div>
+
+      <!-- Annotation Font Size with Slider AND Number Input -->
+      <div id="ann-field-fontsize-box" class="pt-2 border-t border-slate-200 dark:border-slate-800">
+        <div class="flex items-center justify-between mb-1">
+          <span class="text-xs font-semibold text-slate-600 dark:text-slate-300">Tamaño de Fuente</span>
+          <span class="text-[10px] text-slate-400 font-mono">(10 - 48 px)</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <input type="range" id="rng-ann-fontsize" min="10" max="48" class="flex-1 accent-indigo-600" />
+          <input type="number" id="num-ann-fontsize" min="10" max="48" class="w-16 px-1.5 py-1 text-center text-xs font-mono font-semibold rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100" />
+        </div>
+      </div>
+
+      <div id="ann-field-group-actions" class="hidden pt-2 border-t border-slate-200 dark:border-slate-800 space-y-1.5">
+        <button id="btn-toggle-group-collapse" class="w-full py-1.5 px-3 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 font-semibold text-xs border border-indigo-200 dark:border-indigo-800 hover:bg-indigo-100 transition">
+          Plegar / Desplegar Grupo
+        </button>
+        <button id="btn-refresh-group-members" class="w-full py-1.5 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-xs transition flex items-center justify-center gap-1.5">
+          <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+          <span>Actualizar miembros</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Multi-Selection Inspector Tab -->
+    <div id="insp-multi" class="hidden space-y-4">
+      <div class="border-b border-slate-200 dark:border-slate-800 pb-2">
+        <div class="flex items-center justify-between">
+          <h3 id="lbl-multi-count" class="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">Selección Múltiple</h3>
+          <button id="btn-delete-multi" title="Eliminar selección" class="p-1.5 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg transition">
+            <i data-lucide="trash-2" class="w-4 h-4"></i>
+          </button>
+        </div>
+        <p id="multi-kind-summary" class="mt-1 text-[10px] font-semibold text-slate-400 dark:text-slate-500"></p>
+      </div>
+
+      <!-- State-only tools -->
+      <div id="multi-state-tools" class="space-y-4">
+        <div>
+          <label class="block text-[11px] font-semibold text-slate-500 mb-2">Alinear Estados</label>
+          <div class="grid grid-cols-3 gap-1.5">
+            <button data-align="left" class="p-2 border rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 flex justify-center"><i data-lucide="align-start-vertical" class="w-4 h-4"></i></button>
+            <button data-align="hcenter" class="p-2 border rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 flex justify-center"><i data-lucide="align-center-vertical" class="w-4 h-4"></i></button>
+            <button data-align="right" class="p-2 border rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 flex justify-center"><i data-lucide="align-end-vertical" class="w-4 h-4"></i></button>
+            <button data-align="top" class="p-2 border rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 flex justify-center"><i data-lucide="align-start-horizontal" class="w-4 h-4"></i></button>
+            <button data-align="vcenter" class="p-2 border rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 flex justify-center"><i data-lucide="align-center-horizontal" class="w-4 h-4"></i></button>
+            <button data-align="bottom" class="p-2 border rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 flex justify-center"><i data-lucide="align-end-horizontal" class="w-4 h-4"></i></button>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-semibold text-slate-500 mb-2">Distribuir Estados</label>
+          <div class="grid grid-cols-2 gap-2">
+            <button data-dist="horiz" class="p-2 border rounded-xl text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center gap-1">
+              <i data-lucide="distribute-horizontal" class="w-4 h-4"></i> Horiz.
+            </button>
+            <button data-dist="vert" class="p-2 border rounded-xl text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center gap-1">
+              <i data-lucide="distribute-vertical" class="w-4 h-4"></i> Vert.
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Batch Edit: States -->
+      <div id="multi-state-batch" class="pt-2 border-t border-slate-200 dark:border-slate-800 space-y-3">
+        <label class="block text-[11px] font-semibold text-slate-500 mb-2">Edición por Lote — Estados</label>
+
+        <!-- Batch Output (live) -->
+        <div>
+          <label class="block text-[10px] font-semibold text-slate-500 dark:text-slate-400 mb-0.5">Salida Moore (λ) para todos</label>
+          <input type="text" id="batch-output-val" placeholder="ej. 0" class="w-full px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-mono text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+
+        <!-- Batch Radius (live) -->
+        <div>
+          <label class="block text-[10px] font-semibold text-slate-500 dark:text-slate-400 mb-0.5">Radio de círculo para todos</label>
+          <div class="flex items-center gap-2">
+            <input type="range" id="batch-radius-rng" min="26" max="95" value="38" class="flex-1 accent-indigo-600" />
+            <input type="number" id="batch-radius-num" min="26" max="95" value="38" class="w-14 px-1.5 py-1 text-center text-xs font-mono rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100" />
+          </div>
+        </div>
+
+        <!-- Batch Format -->
+        <div>
+          <label class="block text-[10px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Formato visual para todos</label>
+          <div class="grid grid-cols-2 gap-1.5">
+            <button id="batch-fmt-split" class="py-1.5 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 transition">Clásico (q / λ)</button>
+            <button id="batch-fmt-inline" class="py-1.5 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 transition">En línea</button>
+          </div>
+        </div>
+
+        <!-- Batch Colors -->
+        <div class="grid grid-cols-3 gap-2 text-center text-[10px] text-slate-500">
+          <div>
+            <div class="mb-1">Fondo (todos)</div>
+            <button id="batch-col-fill" data-cp="#FFFFFF" class="cp-btn mx-auto"></button>
+          </div>
+          <div>
+            <div class="mb-1">Borde (todos)</div>
+            <button id="batch-col-stroke" data-cp="#1E293B" class="cp-btn mx-auto"></button>
+          </div>
+          <div>
+            <div class="mb-1">Texto (todos)</div>
+            <button id="batch-col-text" data-cp="#0F172A" class="cp-btn mx-auto"></button>
+          </div>
+        </div>
+        <p class="text-[10px] text-slate-400 dark:text-slate-500">Los cambios se aplican al instante.</p>
+      </div>
+
+      <!-- Batch Edit: Transitions -->
+      <div id="multi-trans-batch" class="hidden pt-2 border-t border-slate-200 dark:border-slate-800 space-y-3">
+        <label class="block text-[11px] font-semibold text-slate-500 mb-2">Edición por Lote — Flechas</label>
+
+        <div>
+          <label class="block text-[10px] font-semibold text-slate-500 dark:text-slate-400 mb-0.5">Condición de entrada para todas</label>
+          <input type="text" id="batch-trans-label" placeholder="ej. 0, 1 o 0/1" class="w-full px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-mono text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+
+        <div>
+          <label class="block text-[10px] font-semibold text-slate-500 dark:text-slate-400 mb-0.5">Grosor de trazo</label>
+          <div class="flex items-center gap-2">
+            <input type="range" id="batch-trans-width-rng" min="1" max="8" step="0.5" value="2.5" class="flex-1 accent-indigo-600" />
+            <input type="number" id="batch-trans-width-num" min="1" max="8" step="0.5" value="2.5" class="w-14 px-1.5 py-1 text-center text-xs font-mono rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-[10px] font-semibold text-slate-500 dark:text-slate-400 mb-0.5">Tamaño de etiqueta</label>
+          <div class="flex items-center gap-2">
+            <input type="range" id="batch-trans-size-rng" min="10" max="32" step="0.5" value="13.5" class="flex-1 accent-indigo-600" />
+            <input type="number" id="batch-trans-size-num" min="10" max="32" step="0.5" value="13.5" class="w-14 px-1.5 py-1 text-center text-xs font-mono rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100" />
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer">
+          <span>Línea Punteada</span>
+          <input type="checkbox" id="batch-trans-dashed" class="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500" />
+        </div>
+
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold text-slate-600 dark:text-slate-300">Color de las flechas</span>
+          <button id="batch-col-trans" data-cp="#1E293B" class="cp-btn"></button>
+        </div>
+        <p class="text-[10px] text-slate-400 dark:text-slate-500">Los cambios se aplican al instante.</p>
+      </div>
+
+      <!-- Batch Edit: Annotations -->
+      <div id="multi-ann-batch" class="hidden pt-2 border-t border-slate-200 dark:border-slate-800 space-y-3">
+        <label class="block text-[11px] font-semibold text-slate-500 mb-2">Edición por Lote — Anotaciones</label>
+        <div class="grid grid-cols-2 gap-2 text-center text-[10px] text-slate-500">
+          <div>
+            <div class="mb-1">Fondo (todas)</div>
+            <button id="batch-ann-fill" data-cp="#FEF9C3" class="cp-btn mx-auto"></button>
+          </div>
+          <div>
+            <div class="mb-1">Borde (todas)</div>
+            <button id="batch-ann-stroke" data-cp="#FACC15" class="cp-btn mx-auto"></button>
+          </div>
+        </div>
+        <div>
+          <label class="block text-[10px] font-semibold text-slate-500 dark:text-slate-400 mb-0.5">Tamaño de fuente</label>
+          <div class="flex items-center gap-2">
+            <input type="range" id="batch-ann-size-rng" min="10" max="48" step="1" value="13" class="flex-1 accent-indigo-600" />
+            <input type="number" id="batch-ann-size-num" min="10" max="48" step="1" value="13" class="w-14 px-1.5 py-1 text-center text-xs font-mono rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100" />
+          </div>
+        </div>
+        <p class="text-[10px] text-slate-400 dark:text-slate-500">Los cambios se aplican al instante.</p>
+      </div>
+
+      <div id="multi-ann-note" class="hidden rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/30 p-2.5 text-[10px] leading-relaxed text-amber-700 dark:text-amber-300">
+        La selección incluye anotaciones. Para editarlas en detalle, seleccioná una sola.
+      </div>
+
+      <div id="multi-group-cta" class="pt-2 border-t border-slate-200 dark:border-slate-800">
+        <button id="btn-group-selection" class="w-full py-2 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs transition flex items-center justify-center gap-1.5 shadow-sm">
+          <i data-lucide="folder-archive" class="w-4 h-4"></i>
+          <span>Crear Subdiagrama con Selección</span>
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ================= CUSTOM COLOR PICKER POPOVER ================= -->
+  <div id="cp" class="hidden fixed z-[60] w-72 p-3.5 rounded-2xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200 dark:border-slate-800 shadow-2xl select-none">
+    <div id="cp-sv" class="relative h-36 rounded-xl cursor-crosshair overflow-hidden">
+      <div id="cp-svk" class="absolute w-4 h-4 -ml-2 -mt-2 rounded-full border-2 border-white pointer-events-none" style="box-shadow:0 0 0 1.5px rgba(0,0,0,.4)"></div>
+    </div>
+    <div id="cp-h" class="relative h-3.5 rounded-full mt-3 cursor-pointer" style="background:linear-gradient(to right,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)">
+      <div id="cp-hk" class="absolute top-1/2 w-4 h-4 -ml-2 -mt-2 rounded-full border-2 border-white pointer-events-none" style="box-shadow:0 0 0 1.5px rgba(0,0,0,.4)"></div>
+    </div>
+    <div class="flex items-center gap-1.5 mt-3">
+      <div id="cp-prev" class="w-9 h-9 rounded-lg border border-slate-300 dark:border-slate-700 shrink-0"></div>
+      <input id="cp-hex" type="text" maxlength="7" spellcheck="false" class="flex-1 min-w-0 px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-mono font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100" />
+      <button type="button" id="cp-eyedropper" title="Cuentagotas" class="p-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition">
+        <i data-lucide="pipette" class="w-4 h-4"></i>
+      </button>
+      <button type="button" id="cp-fav-toggle" title="Guardar en Favoritos" class="p-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition">
+        <i id="cp-fav-icon" data-lucide="star" class="w-4 h-4"></i>
+      </button>
+    </div>
+    <div class="mt-3">
+      <div class="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+        <span>Favoritos</span>
+        <span id="cp-fav-empty" class="font-normal normal-case text-slate-400">Tocá ★ para fijar</span>
+      </div>
+      <div id="cp-favs" class="flex flex-wrap gap-1.5"></div>
+    </div>
+    <div class="mt-2.5">
+      <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Recientes y Paleta</div>
+      <div id="cp-recent" class="flex flex-wrap gap-1.5 mb-1.5"></div>
+      <div id="cp-pal" class="flex flex-wrap gap-1.5"></div>
+    </div>
+  </div>
+
+  <!-- ================= MODALS & OVERLAYS ================= -->
+  <!-- Search & Rename Modal -->
+  <div id="search-modal" class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl w-full max-w-md p-5 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+        <div class="flex items-center gap-2">
+          <i data-lucide="search" class="w-5 h-5 text-indigo-600 dark:text-indigo-400"></i>
+          <h2 class="text-sm font-bold text-slate-800 dark:text-slate-100">Buscar y Renombrar Estados</h2>
+        </div>
+        <button id="search-modal-close" class="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div>
+        <input type="text" id="inp-search-filter" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-800 dark:text-slate-100" placeholder="Filtrar por nombre o salida..." />
+      </div>
+            <!-- Renumeración Masiva -->
+      <div class="p-3 bg-slate-50 dark:bg-slate-800/80 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold text-slate-700 dark:text-slate-200">Renumeración Masiva</span>
+          <span class="text-[10px] text-slate-400">Secuencia ordenada</span>
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="block text-[10px] font-semibold text-slate-500 dark:text-slate-400 mb-0.5">Prefijo</label>
+            <input type="text" id="batch-prefix" value="q" class="w-full px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-xs font-mono font-bold text-slate-800 dark:text-slate-100" />
+          </div>
+          <div>
+            <label class="block text-[10px] font-semibold text-slate-500 dark:text-slate-400 mb-0.5">Inicio</label>
+            <input type="number" id="batch-start" value="0" min="0" class="w-full px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-xs font-mono font-bold text-slate-800 dark:text-slate-100" />
+          </div>
+          <div>
+            <label class="block text-[10px] font-semibold text-slate-500 dark:text-slate-400 mb-0.5">Criterio</label>
+            <select id="batch-order" class="w-full px-1.5 py-1 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 font-semibold">
+              <option value="pos">Izq → Der</option>
+              <option value="id">Creación</option>
+            </select>
+          </div>
+        </div>
+        <button id="btn-batch-renumber" class="w-full py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm transition">
+          Renumerar todos los estados
+        </button>
+      </div>
+
+      <div id="search-results-list" class="max-h-60 overflow-y-auto custom-scroll space-y-2"></div>
+    </div>
+  </div>
+
+  <!-- Moore Transition Table Modal -->
+  <div id="table-modal" class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl w-full max-w-2xl p-5 space-y-4 max-h-[90vh] flex flex-col">
+      <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+        <div class="flex items-center gap-2">
+          <i data-lucide="table-2" class="w-5 h-5 text-emerald-600 dark:text-emerald-400"></i>
+          <h2 class="text-sm font-bold text-slate-800 dark:text-slate-100">Tabla de Transiciones de Moore</h2>
+        </div>
+        <button id="table-modal-close" class="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div id="table-modal-content" class="overflow-auto custom-scroll flex-1"></div>
+      <!-- Export Options Footer -->
+      <div class="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2">
+        <div class="text-xs font-bold text-slate-700 dark:text-slate-200">Exportar o copiar la tabla:</div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <button data-tbl-exp="csv" class="flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700/60 active:scale-95 transition shadow-sm">
+            <i data-lucide="file-spreadsheet" class="w-4 h-4 text-emerald-600 dark:text-emerald-400"></i>
+            <span>CSV (Excel)</span>
+          </button>
+          <button data-tbl-exp="md" class="flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700/60 active:scale-95 transition shadow-sm">
+            <i data-lucide="clipboard-copy" class="w-4 h-4 text-indigo-600 dark:text-indigo-400"></i>
+            <span>Markdown</span>
+          </button>
+          <button data-tbl-exp="latex" class="flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700/60 active:scale-95 transition shadow-sm">
+            <i data-lucide="code-2" class="w-4 h-4 text-amber-600 dark:text-amber-400"></i>
+            <span>LaTeX</span>
+          </button>
+          <button data-tbl-exp="png" class="flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700/60 active:scale-95 transition shadow-sm">
+            <i data-lucide="image" class="w-4 h-4 text-sky-600 dark:text-sky-400"></i>
+            <span>Imagen PNG</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Project Drafts Modal -->
+  <div id="project-modal" class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl w-full max-w-lg p-5 space-y-4 max-h-[85vh] flex flex-col">
+      <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+        <div class="flex items-center gap-2">
+          <i data-lucide="files" class="w-5 h-5 text-amber-500"></i>
+          <h2 class="text-sm font-bold text-slate-800 dark:text-slate-100">Proyectos y Borradores</h2>
+        </div>
+        <button id="project-close" class="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="btn-new-blank" class="flex-1 py-2 px-3 rounded-xl border border-dashed border-indigo-300 dark:border-indigo-700 bg-indigo-50/50 dark:bg-indigo-950/30 text-indigo-700 dark:text-indigo-300 text-xs font-semibold hover:bg-indigo-100 transition flex items-center justify-center gap-1.5">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          <span>Nuevo Diagrama en Blanco</span>
+        </button>
+        <button id="btn-new-sample" class="flex-1 py-2 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold hover:bg-slate-100 transition flex items-center justify-center gap-1.5">
+          <i data-lucide="sparkles" class="w-4 h-4 text-amber-500"></i>
+          <span>Cargar Ejemplo de Moore</span>
+        </button>
+      </div>
+      <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 pt-1">Borradores Guardados Automáticamente (IndexedDB)</div>
+      <div id="draft-list" class="flex-1 overflow-y-auto custom-scroll space-y-2"></div>
+    </div>
+  </div>
+
+  <!-- Confirm Modal -->
+  <div id="confirm-modal" class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl w-full max-w-sm p-5 space-y-4">
+      <div class="flex items-center gap-2 text-rose-600">
+        <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+        <h3 id="confirm-title" class="text-sm font-bold">¿Estás seguro?</h3>
+      </div>
+      <p id="confirm-msg" class="text-xs text-slate-500 dark:text-slate-400"></p>
+      <div class="flex justify-end gap-2 pt-2">
+        <button id="confirm-cancel" class="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 transition">Cancelar</button>
+        <button id="confirm-ok" class="px-3.5 py-1.5 rounded-xl bg-rose-600 text-white text-xs font-semibold hover:bg-rose-700 transition">Aceptar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Saved Views / Bookmarks Modal -->
+  <div id="views-modal" class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl w-full max-w-md p-5 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+        <div class="flex items-center gap-2">
+          <i data-lucide="bookmark" class="w-5 h-5 text-indigo-600 dark:text-indigo-400"></i>
+          <h2 class="text-sm font-bold text-slate-800 dark:text-slate-100">Vistas de Presentación</h2>
+        </div>
+        <button id="views-modal-close" class="p-1 rounded-lg text-slate-400 hover:text-slate-600">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="flex gap-2">
+        <input type="text" id="inp-new-view-name" placeholder="Nombre de la vista..." class="flex-1 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-800 dark:text-slate-100" />
+        <button id="btn-save-current-view" class="px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 transition">Guardar Actual</button>
+      </div>
+      <div id="saved-views-list" class="max-h-60 overflow-y-auto custom-scroll space-y-2"></div>
+      <div class="pt-2 border-t border-slate-200 dark:border-slate-800 flex justify-between items-center">
+        <span class="text-[11px] text-slate-400">Atajo de teclado: F5 o P</span>
+        <button id="btn-launch-presentation" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold transition flex items-center gap-1.5 shadow-md">
+          <i data-lucide="play" class="w-4 h-4 fill-white"></i>
+          <span>Iniciar Presentación</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Context Menu (PC Right-Click) -->
+  <div id="context-menu" class="hidden fixed z-50 min-w-[200px] bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200 dark:border-slate-800 shadow-2xl rounded-2xl p-1 text-xs select-none">
+  </div>
+
+  <!-- Label Inline Editor -->
+  <input type="text" id="label-editor" style="display: none;" />
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed top-20 right-6 z-50 opacity-0 pointer-events-none transition-opacity duration-200 bg-slate-900/95 text-white text-xs font-medium px-4 py-2.5 rounded-2xl shadow-xl flex items-center gap-2">
+    <i data-lucide="check" class="w-4 h-4 text-emerald-400"></i>
+    <span id="toast-msg">Operación completada</span>
+  </div>
+
+
+  <!-- ================= MODULAR FEATURES: VALIDATOR / SIMULATOR / DROP OVERLAY ================= -->
+  <div id="drop-overlay" class="hidden fixed inset-0 z-[70] bg-indigo-950/70 backdrop-blur-sm items-center justify-center p-8">
+    <div class="w-full max-w-lg rounded-3xl border-2 border-dashed border-indigo-300 bg-white/95 dark:bg-slate-900/95 p-10 text-center shadow-2xl">
+      <i data-lucide="file-json-2" class="w-12 h-12 mx-auto text-indigo-500 mb-3"></i>
+      <div class="text-lg font-bold text-slate-800 dark:text-slate-100">Soltá tu archivo .moore.json</div>
+      <div class="mt-1 text-xs text-slate-500 dark:text-slate-400">Se valida y sanitiza antes de abrirlo como borrador nuevo.</div>
+    </div>
+  </div>
+
+  <div id="validator-modal" class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm items-center justify-center p-4">
+    <div class="w-full max-w-2xl max-h-[85vh] flex flex-col rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl">
+      <div class="flex items-center justify-between px-4 py-3 border-b border-slate-200 dark:border-slate-800">
+        <div class="flex items-center gap-2">
+          <span class="w-3 h-3 rounded-full bg-emerald-500"></span>
+          <h3 id="validator-title" class="text-sm font-bold text-slate-800 dark:text-slate-100">Validación de Moore</h3>
+        </div>
+        <button id="validator-close" class="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div id="validator-body" class="flex-1 overflow-y-auto custom-scroll px-4 py-4 space-y-4"></div>
+      <div class="flex items-center justify-between gap-2 px-4 py-3 border-t border-slate-200 dark:border-slate-800">
+        <button id="validator-rerun" class="px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 transition">Revalidar</button>
+        <button id="validator-done" class="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="simulator-modal" class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm items-center justify-center p-4">
+    <div class="w-full max-w-2xl max-h-[85vh] flex flex-col rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl">
+      <div class="flex items-center justify-between px-4 py-3 border-b border-slate-200 dark:border-slate-800">
+        <div class="flex items-center gap-2">
+          <span class="w-3 h-3 rounded-full bg-amber-500"></span>
+          <h3 class="text-sm font-bold text-slate-800 dark:text-slate-100">Simulador de Moore</h3>
+        </div>
+        <button id="simulator-close" class="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div class="px-4 py-3 border-b border-slate-200 dark:border-slate-800 space-y-2">
+        <label for="sim-word" class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400">Palabra de entrada</label>
+        <div class="flex gap-2">
+          <input id="sim-word" type="text" value="101" placeholder="ej. 101 o 0,1,0" class="flex-1 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-mono text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <button id="sim-run" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 transition">Simular</button>
+        </div>
+        <p class="text-[10px] text-slate-400 dark:text-slate-500">Sin espacios se lee símbolo por símbolo; con espacios o comas se respetan símbolos de varios caracteres.</p>
+      </div>
+      <div id="simulator-body" class="flex-1 overflow-y-auto custom-scroll px-4 py-4 space-y-4"></div>
+      <div class="flex items-center justify-between gap-2 px-4 py-3 border-t border-slate-200 dark:border-slate-800">
+        <button id="sim-highlight" class="px-3 py-1.5 rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 text-xs font-semibold hover:bg-amber-100 transition disabled:opacity-40" disabled>Resaltar recorrido</button>
+        <button id="simulator-done" class="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+
+  <script src="./js/core/sanitize.js"></script>
+  <script src="./js/core/import.js"></script>
+  <script src="./js/core/validator.js"></script>
+  <script src="./js/core/simulator.js"></script>
+  <script src="./js/app.js"></script>
+  <script src="./js/features.js"></script>
+</body>
+</html>

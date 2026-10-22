@@ -1,0 +1,432 @@
+/*
+ * Browser integration tests through the Edge DevTools Protocol.
+ * No Playwright dependency: Edge is launched headless and driven over CDP.
+ *
+ * Run: bun run build && bun run test:e2e
+ */
+import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { rm, mkdtemp } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const EDGE_CANDIDATES = [
+  'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
+  'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe'
+];
+const edgePath = EDGE_CANDIDATES.find(existsSync);
+if (!edgePath) {
+  console.error('Edge not found. Install Microsoft Edge or adjust EDGE_CANDIDATES.');
+  process.exit(1);
+}
+
+const distPath = join(import.meta.dir, '..', 'dist', 'MooreStudio.html');
+if (!existsSync(distPath)) {
+  console.error('dist/MooreStudio.html is missing. Run: bun run build');
+  process.exit(1);
+}
+
+const DEBUG_PORT = 9333 + Math.floor(Math.random() * 200);
+const userDataDir = await mkdtemp(join(tmpdir(), 'moore-e2e-'));
+const edge = spawn(edgePath, [
+  '--headless=new',
+  '--disable-gpu',
+  '--no-first-run',
+  '--no-default-browser-check',
+  '--disable-extensions',
+  `--remote-debugging-port=${DEBUG_PORT}`,
+  `--user-data-dir=${userDataDir}`,
+  'about:blank'
+], { stdio: 'ignore', windowsHide: true });
+
+const sleep = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds));
+
+async function waitForDebugger() {
+  const deadline = Date.now() + 15000;
+  while (Date.now() < deadline) {
+    try {
+      const response = await fetch(`http://127.0.0.1:${DEBUG_PORT}/json/version`);
+      if (response.ok) return;
+    } catch (error) { /* still starting */ }
+    await sleep(200);
+  }
+  throw new Error('Edge DevTools endpoint did not start');
+}
+
+class CDP {
+  constructor(ws) {
+    this.ws = ws;
+    this.nextId = 0;
+    this.pending = new Map();
+    this.exceptions = [];
+    ws.addEventListener('message', event => {
+      const message = JSON.parse(event.data);
+      if (message.id && this.pending.has(message.id)) {
+        const { resolve, reject, timer } = this.pending.get(message.id);
+        clearTimeout(timer);
+        this.pending.delete(message.id);
+        if (message.error) reject(new Error(message.error.message));
+        else resolve(message.result);
+        return;
+      }
+      if (message.method === 'Runtime.exceptionThrown') {
+        this.exceptions.push(message.params.exceptionDetails?.text || 'Runtime exception');
+      }
+    });
+  }
+
+  send(method, params = {}, timeout = 20000) {
+    const id = ++this.nextId;
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        this.pending.delete(id);
+        reject(new Error(`CDP timeout: ${method}`));
+      }, timeout);
+      this.pending.set(id, { resolve, reject, timer });
+      this.ws.send(JSON.stringify({ id, method, params }));
+    });
+  }
+
+  async evaluate(expression) {
+    const result = await this.send('Runtime.evaluate', {
+      expression,
+      awaitPromise: true,
+      returnByValue: true,
+      userGesture: true
+    });
+    if (result.exceptionDetails) {
+      const detail = result.exceptionDetails.exception?.description || result.exceptionDetails.text || 'evaluation failed';
+      throw new Error(detail);
+    }
+    return result.result.value;
+  }
+
+  close() {
+    try { this.ws.close(); } catch (error) { /* ignore */ }
+  }
+}
+
+function assert(condition, message) {
+  if (!condition) throw new Error(message);
+}
+
+function projectJson(overrides = {}) {
+  return JSON.stringify({
+    app: 'MooreStudio',
+    version: '4.0',
+    states: [
+      { id: 'q0', name: 'q0', output: '0', x: 100, y: 100, isInitial: true },
+      { id: 'q1', name: 'q1', output: '1', x: 300, y: 100 },
+      { id: 'q2', name: 'q2', output: '2', x: 500, y: 100 }
+    ],
+    transitions: [
+      { id: 't0', from: 'q0', to: 'q0', label: '0' },
+      { id: 't1', from: 'q0', to: 'q1', label: '1' },
+      { id: 't2', from: 'q1', to: 'q0', label: '0' },
+      { id: 't3', from: 'q1', to: 'q1', label: '1' },
+      { id: 'bad', from: 'q0', to: 'missing', label: '9' }
+    ],
+    annotations: [
+      { id: 'g1', type: 'group-box', x: 50, y: 40, width: 350, height: 160, title: 'Grupo', memberIds: ['q0'] },
+      { id: 'sticky1', type: 'sticky', x: 700, y: 100, width: 180, height: 120, text: 'Nota 1', fill: '#FEF9C3', stroke: '#FACC15', fontSize: 13 },
+      { id: 'sticky2', type: 'sticky', x: 700, y: 300, width: 180, height: 120, text: 'Nota 2', fill: '#FEF9C3', stroke: '#FACC15', fontSize: 15 }
+    ],
+    savedViews: [],
+    ...overrides
+  });
+}
+
+let cdp;
+let passed = 0;
+
+try {
+  await waitForDebugger();
+  const pageResponse = await fetch(
+    `http://127.0.0.1:${DEBUG_PORT}/json/new?${encodeURIComponent('about:blank')}`,
+    { method: 'PUT' }
+  );
+  const page = await pageResponse.json();
+  const ws = new WebSocket(page.webSocketDebuggerUrl);
+  await new Promise((resolve, reject) => {
+    ws.addEventListener('open', resolve, { once: true });
+    ws.addEventListener('error', reject, { once: true });
+  });
+  cdp = new CDP(ws);
+  await cdp.send('Page.enable');
+  await cdp.send('Runtime.enable');
+
+  const url = pathToFileURL(distPath).href;
+  await cdp.send('Page.navigate', { url });
+
+  const readyDeadline = Date.now() + 20000;
+  let ready = false;
+  while (Date.now() < readyDeadline) {
+    try {
+      ready = await cdp.evaluate('window.__mooreReady === true');
+      if (ready) break;
+    } catch (error) { /* page still loading */ }
+    await sleep(200);
+  }
+  assert(ready, 'MooreStudio did not finish booting');
+  passed++;
+  console.log('✓ boot');
+
+  const title = await cdp.evaluate('document.title');
+  assert(title.includes('v4.0'), `unexpected title: ${title}`);
+  const apiShape = await cdp.evaluate(`({
+    features: typeof window.MooreFeatures,
+    core: typeof window.MooreCore,
+    parse: typeof window.MooreCore?.parseProjectFile,
+    validate: typeof window.MooreCore?.validateMoore,
+    simulate: typeof window.MooreCore?.simulateMoore
+  })`);
+  assert(apiShape.features === 'object', 'MooreFeatures API missing');
+  assert(apiShape.parse === 'function' && apiShape.validate === 'function' && apiShape.simulate === 'function', 'core API missing');
+  passed++;
+  console.log('✓ public API');
+
+  const importResult = await cdp.evaluate(`(() => {
+    const result = window.MooreFeatures.importText(${JSON.stringify(projectJson())}, 'e2e.moore.json');
+    return { ok: result.ok, warnings: result.warnings.length, stats: result.stats, name: document.getElementById('draft-name').textContent };
+  })()`);
+  assert(importResult.ok, 'valid project import failed');
+  assert(importResult.stats.states === 3, 'wrong state count after import');
+  assert(importResult.stats.transitions === 4, 'dangling transition was not dropped');
+  assert(importResult.warnings === 1, 'expected one import warning');
+  assert(importResult.name === 'e2e', 'draft name was not derived from the file name');
+  assert(!(await cdp.evaluate(`document.getElementById('validator-modal').classList.contains('hidden')`)), 'import report did not open');
+  await cdp.evaluate('window.MooreFeatures.closeValidator()');
+  passed++;
+  console.log('✓ JSON import + sanitization');
+
+  const validation = await cdp.evaluate(`(() => {
+    const report = window.MooreFeatures.openValidator();
+    return {
+      ok: report.ok,
+      errors: report.errors.length,
+      warnings: report.warnings.length,
+      hasUnreachable: report.warnings.some(w => w.code === 'unreachable-state' && w.stateId === 'q2'),
+      modalOpen: !document.getElementById('validator-modal').classList.contains('hidden'),
+      text: document.getElementById('validator-body').textContent
+    };
+  })()`);
+  assert(validation.ok, 'validator rejected a valid deterministic machine');
+  assert(validation.errors === 0, 'validator reported unexpected errors');
+  assert(validation.hasUnreachable, 'validator missed the unreachable state');
+  assert(validation.modalOpen, 'validator modal did not open');
+  assert(validation.text.includes('Advertencias'), 'validator did not render warnings');
+  await cdp.evaluate('window.MooreFeatures.closeValidator()');
+  passed++;
+  console.log('✓ structural validator');
+
+  const simulation = await cdp.evaluate(`(() => {
+    const input = document.getElementById('sim-word');
+    input.value = '101';
+    document.getElementById('sim-run').click();
+    const report = window.MooreFeatures.getLastSimulation();
+    document.getElementById('sim-highlight').click();
+    return {
+      ok: report.ok,
+      outputs: report.outputs,
+      states: report.stateIds,
+      highlighted: document.querySelectorAll('.sim-path').length,
+      highlightActive: !!window.MooreFeatures.getAppState().simHighlight
+    };
+  })()`);
+  assert(simulation.ok, 'simulation failed');
+  assert(JSON.stringify(simulation.outputs) === JSON.stringify(['0', '1', '0', '1']), `unexpected outputs: ${JSON.stringify(simulation.outputs)}`);
+  assert(JSON.stringify(simulation.states) === JSON.stringify(['q0', 'q1', 'q0', 'q1']), 'unexpected state path');
+  assert(simulation.highlightActive, 'simulator highlight was not registered');
+  assert(simulation.highlighted > 0, 'simulator highlight did not reach the SVG');
+  await cdp.evaluate('window.MooreFeatures.clearSimHighlight(); window.MooreFeatures.closeSimulator();');
+  passed++;
+  console.log('✓ simulator + path highlight');
+
+  const missingTransition = await cdp.evaluate(`(() => {
+    const report = window.MooreCore.simulateMoore(window.MooreFeatures.getAppState(), '2');
+    return { ok: report.ok, code: report.code, at: report.at, token: report.token };
+  })()`);
+  assert(!missingTransition.ok && missingTransition.code === 'missing-transition', 'missing transition was not reported');
+  assert(missingTransition.at === 0 && missingTransition.token === '2', 'missing transition position is wrong');
+  passed++;
+  console.log('✓ simulator error reporting');
+
+  const mixed = await cdp.evaluate(`(() => {
+    toggleState('q0');
+    toggleState('q1');
+    syncInspectorUI();
+    const input = document.getElementById('batch-output-val');
+    const before = { value: input.value, placeholder: input.placeholder, mixed: input.dataset.mixed };
+    input.value = 'Z';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    return {
+      before,
+      outputs: window.MooreFeatures.getAppState().states.map(state => state.output),
+      marker: input.dataset.mixed
+    };
+  })()`);
+  assert(mixed.before.value === '', 'mixed output input should be empty');
+  assert(mixed.before.placeholder.includes('Valores mixtos'), 'mixed output placeholder missing');
+  assert(mixed.before.mixed === 'true', 'mixed output marker missing');
+  assert(JSON.stringify(mixed.outputs) === JSON.stringify(['Z', 'Z', '2']), `batch output did not apply live: ${JSON.stringify(mixed.outputs)}`);
+  passed++;
+  console.log('✓ mixed values + live batch output');
+
+  const annotationBatch = await cdp.evaluate(`(() => {
+    selectAnnotation('sticky1');
+    toggleAnnotation('sticky2');
+    syncInspectorUI();
+    const section = document.getElementById('multi-ann-batch');
+    const visible = !section.classList.contains('hidden');
+    cpHandlers['batch-ann-fill']('#FF0000');
+    const number = document.getElementById('batch-ann-size-num');
+    number.value = '20';
+    number.dispatchEvent(new Event('input', { bubbles: true }));
+    const annotations = window.MooreFeatures.getAppState().annotations.filter(a => a.id === 'sticky1' || a.id === 'sticky2');
+    return { visible, fills: annotations.map(a => a.fill), sizes: annotations.map(a => a.fontSize) };
+  })()`);
+  assert(annotationBatch.visible, 'annotation batch section is hidden');
+  assert(annotationBatch.fills.every(fill => fill === '#FF0000'), 'annotation fill batch failed');
+  assert(annotationBatch.sizes.every(size => size === 20), 'annotation font-size batch failed');
+  passed++;
+  console.log('✓ annotation batch editing');
+
+  const membership = await cdp.evaluate(`(() => {
+    selectAnnotation('g1');
+    syncInspectorUI();
+    document.getElementById('btn-refresh-group-members').click();
+    const modal = document.getElementById('confirm-modal');
+    const previewOpen = !modal.classList.contains('hidden');
+    const previewText = document.getElementById('confirm-msg').textContent;
+    document.getElementById('confirm-ok').click();
+    const group = window.MooreFeatures.getAppState().annotations.find(a => a.id === 'g1');
+    return { previewOpen, previewText, members: group.memberIds };
+  })()`);
+  assert(membership.previewOpen, 'membership preview did not open');
+  assert(membership.previewText.includes('Se agregarán'), 'membership preview did not explain the diff');
+  assert(membership.members.includes('q1'), 'membership update did not add q1');
+  passed++;
+  console.log('✓ subdiagram membership preview');
+
+  const saved = await cdp.evaluate('window.MooreFeatures.saveNow()');
+  assert(saved === true, 'Ctrl+S save routine failed');
+  const saveStatus = await cdp.evaluate(`document.getElementById('save-status').textContent`);
+  assert(saveStatus.startsWith('Guardado'), `save status not updated: ${saveStatus}`);
+  passed++;
+  console.log('✓ save now + status');
+
+  const shortcut = await cdp.evaluate(`(async () => {
+    const event = new KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true, cancelable: true });
+    document.dispatchEvent(event);
+    await new Promise(resolve => setTimeout(resolve, 350));
+    return {
+      prevented: event.defaultPrevented,
+      status: document.getElementById('save-status').textContent
+    };
+  })()`);
+  assert(shortcut.prevented, 'Ctrl+S did not prevent the browser save dialog');
+  assert(shortcut.status.startsWith('Guardado'), `Ctrl+S did not refresh the status: ${shortcut.status}`);
+  passed++;
+  console.log('✓ Ctrl+S shortcut');
+
+  const dragOverlay = await cdp.evaluate(`(() => {
+    const transfer = new DataTransfer();
+    transfer.items.add(new File(['{}'], 'hover.moore.json', { type: 'application/json' }));
+    const overlay = document.getElementById('drop-overlay');
+    window.dispatchEvent(new DragEvent('dragenter', { dataTransfer: transfer, bubbles: true, cancelable: true }));
+    const visible = !overlay.classList.contains('hidden');
+    window.dispatchEvent(new DragEvent('dragleave', { dataTransfer: transfer, bubbles: true, cancelable: true }));
+    return { visible, hidden: overlay.classList.contains('hidden') };
+  })()`);
+  assert(dragOverlay.visible, 'drag overlay did not appear');
+  assert(dragOverlay.hidden, 'drag overlay did not disappear');
+  passed++;
+  console.log('✓ drag & drop overlay');
+
+  const invalidImport = await cdp.evaluate(`(() => {
+    const result = window.MooreFeatures.importText('{ broken json', 'broken.moore.json');
+    const modalOpen = !document.getElementById('validator-modal').classList.contains('hidden');
+    const title = document.getElementById('validator-title').textContent;
+    window.MooreFeatures.closeValidator();
+    return { ok: result.ok, modalOpen, title };
+  })()`);
+  assert(invalidImport.ok === false, 'invalid JSON was accepted');
+  assert(invalidImport.modalOpen && invalidImport.title.includes('rechazada'), 'invalid import report did not open');
+  passed++;
+  console.log('✓ invalid import report');
+
+  const dropped = await cdp.evaluate(`(async () => {
+    const file = new File([${JSON.stringify(JSON.stringify({
+      app: 'MooreStudio',
+      version: '4.0',
+      states: [{ id: 's0', name: 's0', output: '0', isInitial: true }],
+      transitions: [],
+      annotations: [],
+      savedViews: []
+    }))}], 'drop.moore.json', { type: 'application/json' });
+    const result = await window.MooreFeatures.handleFiles([file]);
+    return { ok: result.ok, name: document.getElementById('draft-name').textContent };
+  })()`);
+  assert(dropped.ok, 'drop handler rejected a valid file');
+  assert(dropped.name === 'drop', `unexpected dropped draft name: ${dropped.name}`);
+  passed++;
+  console.log('✓ dropped file handler');
+
+  const xss = await cdp.evaluate(`(() => {
+    const malicious = ${JSON.stringify(JSON.stringify({
+      app: 'MooreStudio',
+      version: '4.0',
+      states: [{
+        id: 'x0',
+        name: '<img src=x onerror="window.__xss=1">',
+        output: '0',
+        isInitial: true
+      }],
+      transitions: [],
+      annotations: [],
+      savedViews: []
+    }))};
+    window.MooreFeatures.importText(malicious, 'xss.moore.json');
+    openSearchModal();
+    renderSearchResults('');
+    const nameInput = document.querySelector('#search-results-list .st-name-edit');
+    return {
+      injected: !!document.querySelector('#search-results-list img'),
+      executed: window.__xss === 1,
+      value: nameInput ? nameInput.value : null,
+      projectName: document.getElementById('draft-name').textContent
+    };
+  })()`);
+  assert(xss.injected === false, 'user name was injected as HTML');
+  assert(xss.executed === false, 'onerror payload executed');
+  assert(xss.value && xss.value.includes('<img'), 'search input did not preserve the raw value safely');
+  assert(xss.projectName === 'xss', 'imported project name was not sanitized');
+  passed++;
+  console.log('✓ HTML escaping of imported names');
+
+  const table = await cdp.evaluate(`(() => {
+    openTableModal();
+    const text = document.getElementById('table-modal-content').textContent;
+    const hasImg = !!document.querySelector('#table-modal-content img');
+    closeTableModal();
+    return { text, hasImg };
+  })()`);
+  assert(!table.hasImg, 'table rendered injected HTML');
+  assert(table.text.includes('<img'), 'table lost the escaped raw text');
+  passed++;
+  console.log('✓ HTML escaping in Moore table');
+
+  console.log(`\nE2E passed: ${passed} checks`);
+  if (cdp.exceptions.length) {
+    console.warn(`Runtime exceptions observed (non-fatal): ${cdp.exceptions.length}`);
+  }
+} catch (error) {
+  console.error('\nE2E failed:', error.message);
+  process.exitCode = 1;
+} finally {
+  if (cdp) cdp.close();
+  try { edge.kill(); } catch (error) { /* ignore */ }
+  await sleep(300);
+  try { await rm(userDataDir, { recursive: true, force: true }); } catch (error) { /* Windows may keep locks */ }
+}

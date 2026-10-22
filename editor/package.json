@@ -1,0 +1,17 @@
+{
+  "name": "moore-studio",
+  "version": "4.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Moore machine diagram editor with safe import, structural validation and simulation",
+  "scripts": {
+    "dev": "bun run scripts/dev.js",
+    "build": "bun run scripts/build.js",
+    "test": "bun test",
+    "test:e2e": "bun run tests/e2e.mjs",
+    "verify": "bun run build && bun test && bun run test:e2e"
+  },
+  "engines": {
+    "bun": ">=1.2.0"
+  }
+}
