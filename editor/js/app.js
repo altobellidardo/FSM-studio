@@ -3190,6 +3190,8 @@
         const selected = getSelected();
         if (!selected.length) return;
         selected.forEach(el => setValue(el, input.value));
+        input.dataset.mixed = 'false';
+        input.title = '';
         scheduleRender();
       });
       input.addEventListener('change', () => {
@@ -3211,6 +3213,9 @@
         const selected = getSelected();
         if (!selected.length) return;
         selected.forEach(el => setValue(el, v));
+        rng.title = '';
+        num.dataset.mixed = 'false';
+        num.title = '';
         geometryCache.clear();
         scheduleRender();
       };
@@ -3255,6 +3260,8 @@
         const selected = selectedTransitions();
         if (!selected.length) return;
         selected.forEach(t => { t.dashed = batchTransDashed.checked; });
+        batchTransDashed.indeterminate = false;
+        batchTransDashed.title = '';
         pushHistoryStep(batchTransDashed.checked ? 'Línea punteada en lote' : 'Línea sólida en lote');
         scheduleRender();
       });
@@ -3268,6 +3275,7 @@
         if (!selected.length) { showToast('Seleccioná al menos un estado'); return; }
         selected.forEach(s => { s.format = 'split'; });
         pushHistoryStep('Formato clásico en lote');
+        syncInspectorUI();
         scheduleRender();
         showToast(`Formato clásico aplicado a ${selected.length} estados`);
       });
@@ -3278,6 +3286,7 @@
         if (!selected.length) { showToast('Seleccioná al menos un estado'); return; }
         selected.forEach(s => { s.format = 'inline'; });
         pushHistoryStep('Formato en línea en lote');
+        syncInspectorUI();
         scheduleRender();
         showToast(`Formato en línea aplicado a ${selected.length} estados`);
       });
@@ -4279,7 +4288,10 @@
           <td class="p-2 border border-slate-200 dark:border-slate-700 font-mono font-bold">${escapeHtml(s.name)}</td>
           <td class="p-2 border border-slate-200 dark:border-slate-700 font-mono text-center">${escapeHtml(s.output)}</td>
           ${inputs.map(inp => {
-            const matchTrans = appState.transitions.filter(t => t.from === s.id && (String(t.label).includes(inp)));
+            const matchTrans = appState.transitions.filter(t => {
+              if (t.from !== s.id) return false;
+              return String(t.label || '').split(/[,/]/).map(item => item.trim()).includes(inp);
+            });
             const targetNames = matchTrans.map(t => stateMap.get(t.to)?.name || '?').join(', ') || '—';
             return `<td class="p-2 border border-slate-200 dark:border-slate-700 font-mono text-center">${escapeHtml(targetNames)}</td>`;
           }).join('')}

@@ -528,11 +528,17 @@
     if (!annotations.length) return;
     const size = Math.min(48, Math.max(10, Math.round(value)));
     annotations.forEach(annotation => { annotation.fontSize = size; });
+    const number = $('batch-ann-size-num');
+    if (number) {
+      number.dataset.mixed = 'false';
+      number.title = '';
+    }
+    const range = $('batch-ann-size-rng');
+    if (range) range.title = '';
     scheduleRender();
   }
 
   function bindAnnotationBatch() {
-    if (!core.escapeHtml) return;
     try {
       cpBind('batch-ann-fill', hex => {
         selectedAnnotations().forEach(annotation => { annotation.fill = hex; });

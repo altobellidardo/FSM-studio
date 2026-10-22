@@ -26,7 +26,7 @@
     color: 48
   });
 
-  const COLOR_RE = /^(#[0-9a-f]{3,8}|rgba?\([0-9.,%\s/]+\)|transparent)$/i;
+  const COLOR_RE = /^(#(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})|rgba?\([0-9.,%\s/]+\)|transparent)$/i;
 
   function isPlainObject(value) {
     return !!value && typeof value === 'object' && !Array.isArray(value);

@@ -227,6 +227,7 @@
       stats: {
         states: states.length,
         transitions: transitions.length,
+        annotations: annotations.length,
         alphabet,
         initialStates: initialStates.length,
         reachable: reachable.size,

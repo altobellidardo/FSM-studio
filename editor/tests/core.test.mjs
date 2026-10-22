@@ -62,6 +62,7 @@ describe('sanitize helpers', () => {
     expect(cleanColor('rgba(1, 2, 3, 0.5)', '#000')).toBe('rgba(1, 2, 3, 0.5)');
     expect(cleanColor('url(https://evil.test/x)', '#000')).toBe('#000');
     expect(cleanColor('red;background:url(x)', '#000')).toBe('#000');
+    expect(cleanColor('#12345', '#000')).toBe('#000');
   });
 
   test('clamps non-finite numeric values', () => {

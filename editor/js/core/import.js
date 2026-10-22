@@ -16,7 +16,7 @@
 
   const C = root.MooreCore || {};
   const {
-    LIMITS, cleanText, cleanId, cleanColor, cleanBoolean, clamp, finite, isPlainObject
+    LIMITS, cleanText, cleanId, cleanColor, cleanBoolean, clamp, isPlainObject
   } = C;
 
   const VALID_ANN_TYPES = ['group-box', 'sticky', 'text', 'shape'];
@@ -62,8 +62,11 @@
     const errors = [];
     const warnings = [];
     const rawText = String(text === undefined || text === null ? '' : text);
+    const byteLength = typeof TextEncoder !== 'undefined'
+      ? new TextEncoder().encode(rawText).length
+      : rawText.length;
 
-    if (rawText.length > LIMITS.fileBytes) {
+    if (byteLength > LIMITS.fileBytes) {
       return {
         ok: false,
         errors: [`El archivo supera el límite de ${Math.round(LIMITS.fileBytes / 1024 / 1024)} MB.`],
