@@ -21,9 +21,10 @@ if (!edgePath) {
   process.exit(1);
 }
 
-const distPath = join(import.meta.dir, '..', 'dist', 'MooreStudio.html');
+const distName = process.env.MOORE_DIST || process.argv[2] || 'MooreStudio.min.html';
+const distPath = join(import.meta.dir, '..', 'dist', distName);
 if (!existsSync(distPath)) {
-  console.error('dist/MooreStudio.html is missing. Run: bun run build');
+  console.error(`dist/${distName} is missing. Run: bun run build`);
   process.exit(1);
 }
 
@@ -156,7 +157,7 @@ try {
   await cdp.send('Page.enable');
   await cdp.send('Runtime.enable');
 
-  const url = pathToFileURL(distPath).href;
+  const url = pathToFileURL(distPath).href + '?e2e=1';
   await cdp.send('Page.navigate', { url });
 
   const readyDeadline = Date.now() + 20000;
@@ -169,6 +170,8 @@ try {
     await sleep(200);
   }
   assert(ready, 'MooreStudio did not finish booting');
+  const hasTestHook = await cdp.evaluate('typeof window.__MooreTest === "object"');
+  assert(hasTestHook, 'E2E test hook was not created');
   passed++;
   console.log('✓ boot');
 
@@ -253,9 +256,10 @@ try {
   console.log('✓ simulator error reporting');
 
   const mixed = await cdp.evaluate(`(() => {
-    toggleState('q0');
-    toggleState('q1');
-    syncInspectorUI();
+    const T = window.__MooreTest;
+    T.toggleState('q0');
+    T.toggleState('q1');
+    T.syncInspectorUI();
     const input = document.getElementById('batch-output-val');
     const before = { value: input.value, placeholder: input.placeholder, mixed: input.dataset.mixed };
     input.value = 'Z';
@@ -274,12 +278,13 @@ try {
   console.log('✓ mixed values + live batch output');
 
   const annotationBatch = await cdp.evaluate(`(() => {
-    selectAnnotation('sticky1');
-    toggleAnnotation('sticky2');
-    syncInspectorUI();
+    const T = window.__MooreTest;
+    T.selectAnnotation('sticky1');
+    T.toggleAnnotation('sticky2');
+    T.syncInspectorUI();
     const section = document.getElementById('multi-ann-batch');
     const visible = !section.classList.contains('hidden');
-    cpHandlers['batch-ann-fill']('#FF0000');
+    T.cpHandlers['batch-ann-fill']('#FF0000');
     const number = document.getElementById('batch-ann-size-num');
     number.value = '20';
     number.dispatchEvent(new Event('input', { bubbles: true }));
@@ -293,8 +298,9 @@ try {
   console.log('✓ annotation batch editing');
 
   const membership = await cdp.evaluate(`(() => {
-    selectAnnotation('g1');
-    syncInspectorUI();
+    const T = window.__MooreTest;
+    T.selectAnnotation('g1');
+    T.syncInspectorUI();
     document.getElementById('btn-refresh-group-members').click();
     const modal = document.getElementById('confirm-modal');
     const previewOpen = !modal.classList.contains('hidden');
@@ -388,8 +394,8 @@ try {
       savedViews: []
     }))};
     window.MooreFeatures.importText(malicious, 'xss.moore.json');
-    openSearchModal();
-    renderSearchResults('');
+    window.__MooreTest.openSearchModal();
+    window.__MooreTest.renderSearchResults('');
     const nameInput = document.querySelector('#search-results-list .st-name-edit');
     return {
       injected: !!document.querySelector('#search-results-list img'),
@@ -406,10 +412,10 @@ try {
   console.log('✓ HTML escaping of imported names');
 
   const table = await cdp.evaluate(`(() => {
-    openTableModal();
+    window.__MooreTest.openTableModal();
     const text = document.getElementById('table-modal-content').textContent;
     const hasImg = !!document.querySelector('#table-modal-content img');
-    closeTableModal();
+    window.__MooreTest.closeTableModal();
     return { text, hasImg };
   })()`);
   assert(!table.hasImg, 'table rendered injected HTML');

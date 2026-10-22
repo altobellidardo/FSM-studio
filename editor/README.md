@@ -31,15 +31,27 @@ working from `file://` without ES-module CORS restrictions.
 cd editor
 bun install          # no dependencies today, but keeps the workflow explicit
 bun run dev          # http://localhost:4173
-bun run build        # dist/MooreStudio.html
+bun run build        # dist/MooreStudio.html + dist/MooreStudio.min.html
 bun test             # pure core unit tests
-bun run test:e2e     # Edge headless integration tests (build first)
+bun run test:e2e     # Edge headless against the minified build
 bun run verify       # build + unit + e2e
 ```
 
-`bun run build` inlines the local CSS and JavaScript into a single portable HTML
-file. Tailwind, Lucide, jsPDF and Google Fonts still load from their CDNs, so
-offline use keeps degrading gracefully but is not fully offline yet.
+`bun run build` inlines the local CSS and JavaScript into two single-file
+versions:
+
+- `dist/MooreStudio.html`: readable, useful for debugging.
+- `dist/MooreStudio.min.html`: minified JavaScript, comments removed and CSS
+  compressed. This is the production artifact.
+
+Tailwind, Lucide, jsPDF and Google Fonts still load from their CDNs, so offline
+use keeps degrading gracefully but is not fully offline yet.
+
+E2E runs against `MooreStudio.min.html` by default. To test the readable build:
+
+```bash
+bun run test:e2e -- MooreStudio.html
+```
 
 ## Features added in v4.0
 

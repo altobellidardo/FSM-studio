@@ -668,4 +668,21 @@
     getLastSimulation: () => lastSimulation,
     getAppState: () => appState
   };
+
+  // Small, explicitly opt-in surface used by the Edge E2E suite. It is only
+  // created when the page is opened with ?e2e=1, so production builds keep
+  // their editor internals private.
+  if (location.search.includes('e2e=1')) {
+    window.__MooreTest = {
+      toggleState,
+      toggleAnnotation,
+      selectAnnotation,
+      syncInspectorUI,
+      cpHandlers,
+      openSearchModal,
+      renderSearchResults,
+      openTableModal,
+      closeTableModal
+    };
+  }
 })();
