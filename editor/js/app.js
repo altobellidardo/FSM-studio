@@ -2975,6 +2975,10 @@
         document.getElementById('ann-field-text-box').classList.toggle('hidden', ann.type === 'group-box');
         document.getElementById('ann-field-shape-box').classList.toggle('hidden', ann.type !== 'shape');
         document.getElementById('ann-field-group-actions').classList.toggle('hidden', ann.type !== 'group-box');
+
+        const isGroupBox = ann.type === 'group-box';
+        document.getElementById('ann-field-fill-box').classList.toggle('hidden', isGroupBox);
+        document.getElementById('ann-field-stroke-box').style.gridColumn = isGroupBox ? '1 / -1' : '';
       }
     }
 
@@ -3560,7 +3564,7 @@
     });
     cpBind('col-ann-fill', hex => {
       const ann = appState.annotations.find(a => a.id === appState.selectedAnnId);
-      if (ann) { ann.fill = hex; scheduleRender(); }
+      if (ann && ann.type !== 'group-box') { ann.fill = hex; scheduleRender(); }
     });
     cpBind('col-ann-stroke', hex => {
       const ann = appState.annotations.find(a => a.id === appState.selectedAnnId);

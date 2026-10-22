@@ -565,11 +565,11 @@
       </div>
 
       <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
-        <div>
+        <div id="ann-field-fill-box">
           <label class="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1 text-center">Fondo</label>
           <button id="col-ann-fill" data-cp="#FFFFFF" class="cp-btn mx-auto"></button>
         </div>
-        <div>
+        <div id="ann-field-stroke-box">
           <label class="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1 text-center">Borde / Trazo</label>
           <button id="col-ann-stroke" data-cp="#6366F1" class="cp-btn mx-auto"></button>
         </div>
@@ -591,7 +591,7 @@
         <button id="btn-toggle-group-collapse" class="w-full py-1.5 px-3 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 font-semibold text-xs border border-indigo-200 dark:border-indigo-800 hover:bg-indigo-100 transition">
           Plegar / Desplegar Grupo
         </button>
-        <button id="btn-refresh-group-members" class="w-full py-1.5 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-xs transition flex items-center justify-center gap-1.5">
+        <button id="btn-refresh-group-members" title="Sincroniza los estados que están dentro del recuadro con la lista de miembros del subdiagrama" class="w-full py-1.5 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-xs transition flex items-center justify-center gap-1.5">
           <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
           <span>Actualizar miembros</span>
         </button>

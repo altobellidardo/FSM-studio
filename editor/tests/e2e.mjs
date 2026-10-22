@@ -297,6 +297,28 @@ try {
   passed++;
   console.log('✓ annotation batch editing');
 
+  const groupInspector = await cdp.evaluate(`(() => {
+    const T = window.__MooreTest;
+    T.selectAnnotation('g1');
+    T.syncInspectorUI();
+    const fillBox = document.getElementById('ann-field-fill-box');
+    const strokeBox = document.getElementById('ann-field-stroke-box');
+    const groupFillHidden = fillBox.classList.contains('hidden');
+    const groupStrokeSpan = strokeBox.style.gridColumn;
+    T.selectAnnotation('sticky1');
+    T.syncInspectorUI();
+    return {
+      groupFillHidden,
+      groupStrokeSpan,
+      stickyFillHidden: fillBox.classList.contains('hidden')
+    };
+  })()`);
+  assert(groupInspector.groupFillHidden, 'group box should not expose the fill color control');
+  assert(groupInspector.groupStrokeSpan === '1 / -1', 'group box stroke control should span the row');
+  assert(!groupInspector.stickyFillHidden, 'sticky notes should keep the fill color control');
+  passed++;
+  console.log('✓ group box inspector hides fill color');
+
   const membership = await cdp.evaluate(`(() => {
     const T = window.__MooreTest;
     T.selectAnnotation('g1');
