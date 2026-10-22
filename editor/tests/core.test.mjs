@@ -11,6 +11,8 @@ const {
   clamp
 } = require('../js/core/sanitize.js');
 const { parseProjectFile } = require('../js/core/import.js');
+const { APP_VERSION, SCHEMA_VERSION } = require('../js/core/schema.js');
+const { serializeProject, serializeProjectText } = require('../js/core/serialize.js');
 const { validateMoore } = require('../js/core/validator.js');
 const { simulateMoore, tokenizeWord } = require('../js/core/simulator.js');
 
@@ -33,7 +35,9 @@ function project(overrides = {}) {
 function exportFile(overrides = {}) {
   return JSON.stringify({
     app: 'MooreStudio',
-    version: '4.0',
+    format: 'moorestudio-project',
+    schemaVersion: SCHEMA_VERSION,
+    version: APP_VERSION,
     ...project(),
     ...overrides
   });
@@ -91,8 +95,44 @@ describe('project import', () => {
     expect(result.ok).toBe(true);
     expect(result.stats.states).toBe(2);
     expect(result.stats.transitions).toBe(2);
+    expect(result.stats.schemaVersion).toBe(SCHEMA_VERSION);
+    expect(result.stats.migratedFrom).toBeNull();
     expect(result.data.states[0].id).toBe('q0');
     expect(result.data.transitions[0].from).toBe('q0');
+  });
+
+  test('serializes the schema version and round-trips through import', () => {
+    const now = new Date('2026-01-02T03:04:05.000Z');
+    const exported = serializeProject(project(), { now });
+    expect(exported.app).toBe('MooreStudio');
+    expect(exported.format).toBe('moorestudio-project');
+    expect(exported.schemaVersion).toBe(SCHEMA_VERSION);
+    expect(exported.version).toBe(APP_VERSION);
+    expect(exported.exportedAt).toBe(now.toISOString());
+    expect(exported.timestamp).toBe(now.toISOString());
+
+    const text = serializeProjectText(project(), { now });
+    const parsed = parseProjectFile(text);
+    expect(parsed.ok).toBe(true);
+    expect(parsed.stats.states).toBe(2);
+    expect(parsed.stats.transitions).toBe(2);
+    expect(parsed.warnings.join(' ')).not.toContain('schemaVersion');
+  });
+
+  test('migrates legacy files without schemaVersion', () => {
+    const legacy = JSON.parse(exportFile());
+    delete legacy.schemaVersion;
+    const result = parseProjectFile(JSON.stringify(legacy));
+    expect(result.ok).toBe(true);
+    expect(result.stats.migratedFrom).toBe(0);
+    expect(result.warnings.join(' ')).toContain('legado');
+  });
+
+  test('rejects a schemaVersion newer than this editor', () => {
+    const result = parseProjectFile(exportFile({ schemaVersion: SCHEMA_VERSION + 1 }));
+    expect(result.ok).toBe(false);
+    expect(result.errors[0]).toContain('schemaVersion');
+    expect(result.errors[0]).toContain('Actualizá');
   });
 
   test('drops transitions that point to missing states', () => {

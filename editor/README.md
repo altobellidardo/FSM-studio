@@ -11,14 +11,17 @@ editor/
   css/styles.css      Editor styles
   js/core/            Pure logic, testable without a browser
     sanitize.js       Escaping, text/id/color/number sanitizers
-    import.js         Safe .moore.json parser and normalizer
+    schema.js         Shared APP_VERSION / SCHEMA_VERSION constants
+    import.js         Safe .moore.json parser, schema checks and normalizer
+    serialize.js      Versioned project serializer
     validator.js      Moore structural validator
     simulator.js      Word simulator and trace builder
   js/app.js           Editor core extracted from v3.4
   js/features.js      Import, validator/simulator UI, batch annotations, Ctrl+S
   scripts/            Build and dev server
   tests/              Unit and browser integration tests
-  dist/               Generated single-file build (gitignored)
+  vendor/             Offline copies of Tailwind, Lucide and jsPDF
+  dist/               Generated single-file builds (gitignored)
 ```
 
 The core modules use a small UMD wrapper: they attach to `window.MooreCore` in
@@ -31,27 +34,44 @@ working from `file://` without ES-module CORS restrictions.
 cd editor
 bun install          # no dependencies today, but keeps the workflow explicit
 bun run dev          # http://localhost:4173
-bun run build        # dist/MooreStudio.html + dist/MooreStudio.min.html
+bun run build        # readable + minified + offline builds
 bun test             # pure core unit tests
 bun run test:e2e     # Edge headless against the minified build
-bun run verify       # build + unit + e2e
+bun run test:offline # Edge headless against the offline build
+bun run verify       # build + unit + both browser suites
 ```
 
-`bun run build` inlines the local CSS and JavaScript into two single-file
-versions:
+`bun run build` produces three single-file versions:
 
 - `dist/MooreStudio.html`: readable, useful for debugging.
 - `dist/MooreStudio.min.html`: minified JavaScript, comments removed, CSS
-  compressed and inter-tag HTML whitespace collapsed. This is the production
-  artifact.
+  compressed and inter-tag HTML whitespace collapsed.
+- `dist/MooreStudio.offline.html`: the minified app plus Tailwind, Lucide and
+  jsPDF inlined from `vendor/`. It works from `file://` without network access
+  and uses the system fonts instead of Google Fonts.
 
-Tailwind, Lucide, jsPDF and Google Fonts still load from their CDNs, so offline
-use keeps degrading gracefully but is not fully offline yet.
+The first two load Tailwind, Lucide, jsPDF and Google Fonts from their CDNs. Use
+the offline artifact when sending the editor to someone who may not have
+internet access.
 
-E2E runs against `MooreStudio.min.html` by default. To test the readable build:
+## Project format
+
+Exported `.moore.json` files include:
+
+- `app` and `format` identifiers.
+- `schemaVersion`: the JSON shape version, currently `1`.
+- `version`: the user-facing MooreStudio version.
+- `exportedAt` / `timestamp`, plus the project arrays.
+
+When importing, files without `schemaVersion` are treated as legacy and migrated
+through the normalizer. Files with a newer `schemaVersion` are rejected with a
+clear message instead of being silently modified.
+
+E2E runs against `MooreStudio.min.html` by default. To test another build:
 
 ```bash
 bun run test:e2e -- MooreStudio.html
+bun run test:e2e -- MooreStudio.offline.html
 ```
 
 ## Features added in v4.0

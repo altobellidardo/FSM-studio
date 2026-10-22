@@ -11,13 +11,17 @@
   'use strict';
 
   if (!root.MooreCore && typeof require === 'function') {
+    try { require('./schema.js'); } catch (error) { /* browser or bundled */ }
     try { require('./sanitize.js'); } catch (error) { /* browser or bundled */ }
   }
 
   const C = root.MooreCore || {};
   const {
-    LIMITS, cleanText, cleanId, cleanColor, cleanBoolean, clamp, isPlainObject
+    LIMITS, cleanText, cleanId, cleanColor, cleanBoolean, clamp, isPlainObject,
+    SCHEMA_VERSION = 1
   } = C;
+
+  const CURRENT_SCHEMA_VERSION = Number.isInteger(SCHEMA_VERSION) ? SCHEMA_VERSION : 1;
 
   const VALID_ANN_TYPES = ['group-box', 'sticky', 'text', 'shape'];
   const VALID_SHAPES = ['rect', 'ellipse', 'diamond'];
@@ -106,10 +110,40 @@
       pushWarning(warnings, `Proyecto generado con la versión ${cleanText(raw.version, 20)}; se aplicará normalización.`);
     }
 
-    const rawStates = arrayField(raw, 'states', errors, warnings, true);
-    const rawTransitions = arrayField(raw, 'transitions', errors, warnings, false);
-    const rawAnnotations = arrayField(raw, 'annotations', errors, warnings, false);
-    const rawViews = arrayField(raw, 'savedViews', errors, warnings, false);
+    let schemaVersion = 0;
+    if (raw.schemaVersion !== undefined && raw.schemaVersion !== null) {
+      const candidate = Number(raw.schemaVersion);
+      if (!Number.isInteger(candidate) || candidate < 0) {
+        pushWarning(warnings, 'El campo "schemaVersion" no es válido; se tratará como formato legado.');
+      } else if (candidate > CURRENT_SCHEMA_VERSION) {
+        return {
+          ok: false,
+          errors: [
+            `El archivo usa schemaVersion ${candidate}, pero este editor solo soporta hasta ` +
+            `schemaVersion ${CURRENT_SCHEMA_VERSION}. Actualizá MooreStudio para abrirlo.`
+          ],
+          warnings,
+          data: null,
+          stats: null
+        };
+      } else {
+        schemaVersion = candidate;
+      }
+    }
+
+    if (schemaVersion === 0) {
+      pushWarning(warnings, 'Proyecto sin schemaVersion: se aplica la migración de formato legado.');
+    } else if (schemaVersion < CURRENT_SCHEMA_VERSION) {
+      pushWarning(warnings, `Proyecto migrado del esquema ${schemaVersion} al ${CURRENT_SCHEMA_VERSION}.`);
+    }
+
+    // Field-level normalization below is the actual legacy -> current migration.
+    const project = raw;
+
+    const rawStates = arrayField(project, 'states', errors, warnings, true);
+    const rawTransitions = arrayField(project, 'transitions', errors, warnings, false);
+    const rawAnnotations = arrayField(project, 'annotations', errors, warnings, false);
+    const rawViews = arrayField(project, 'savedViews', errors, warnings, false);
 
     if (errors.length) {
       return { ok: false, errors, warnings, data: null, stats: null };
@@ -296,6 +330,8 @@
         transitions: transitions.length,
         annotations: annotations.length,
         savedViews: savedViews.length,
+        schemaVersion: CURRENT_SCHEMA_VERSION,
+        migratedFrom: schemaVersion < CURRENT_SCHEMA_VERSION ? schemaVersion : null,
         droppedTransitions,
         droppedMembers
       }

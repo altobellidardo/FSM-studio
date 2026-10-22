@@ -2977,8 +2977,11 @@
         document.getElementById('ann-field-group-actions').classList.toggle('hidden', ann.type !== 'group-box');
 
         const isGroupBox = ann.type === 'group-box';
-        document.getElementById('ann-field-fill-box').classList.toggle('hidden', isGroupBox);
-        document.getElementById('ann-field-stroke-box').style.gridColumn = isGroupBox ? '1 / -1' : '';
+        const isText = ann.type === 'text';
+        const hideFill = isGroupBox || isText;
+        document.getElementById('ann-field-fill-box').classList.toggle('hidden', hideFill);
+        document.getElementById('ann-field-stroke-box').style.gridColumn = hideFill ? '1 / -1' : '';
+        document.getElementById('ann-stroke-label').textContent = isText ? 'Color del texto' : 'Borde / Trazo';
       }
     }
 
@@ -3564,7 +3567,7 @@
     });
     cpBind('col-ann-fill', hex => {
       const ann = appState.annotations.find(a => a.id === appState.selectedAnnId);
-      if (ann && ann.type !== 'group-box') { ann.fill = hex; scheduleRender(); }
+      if (ann && ann.type !== 'group-box' && ann.type !== 'text') { ann.fill = hex; scheduleRender(); }
     });
     cpBind('col-ann-stroke', hex => {
       const ann = appState.annotations.find(a => a.id === appState.selectedAnnId);
@@ -3930,15 +3933,12 @@
         closeExportDropdown();
 
         if (fmt === 'json') {
-          const dataStr = JSON.stringify({
-            app: 'MooreStudio',
-            version: '4.0',
-            timestamp: new Date().toISOString(),
+          const dataStr = window.MooreCore.serializeProjectText({
             states: appState.states,
             transitions: appState.transitions,
             annotations: appState.annotations,
             savedViews: appState.savedViews
-          }, null, 2);
+          }, { pretty: true });
 
           const blob = new Blob([dataStr], { type: 'application/json' });
           const url = URL.createObjectURL(blob);

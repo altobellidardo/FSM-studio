@@ -115,6 +115,7 @@ function assert(condition, message) {
 function projectJson(overrides = {}) {
   return JSON.stringify({
     app: 'MooreStudio',
+    schemaVersion: 1,
     version: '4.0',
     states: [
       { id: 'q0', name: 'q0', output: '0', x: 100, y: 100, isInitial: true },
@@ -156,6 +157,16 @@ try {
   cdp = new CDP(ws);
   await cdp.send('Page.enable');
   await cdp.send('Runtime.enable');
+
+  if (distName.includes('offline')) {
+    await cdp.send('Network.enable');
+    await cdp.send('Network.emulateNetworkConditions', {
+      offline: true,
+      latency: 0,
+      downloadThroughput: 0,
+      uploadThroughput: 0
+    });
+  }
 
   const url = pathToFileURL(distPath).href + '?e2e=1';
   await cdp.send('Page.navigate', { url });
@@ -387,6 +398,7 @@ try {
   const dropped = await cdp.evaluate(`(async () => {
     const file = new File([${JSON.stringify(JSON.stringify({
       app: 'MooreStudio',
+      schemaVersion: 1,
       version: '4.0',
       states: [{ id: 's0', name: 's0', output: '0', isInitial: true }],
       transitions: [],
@@ -404,6 +416,7 @@ try {
   const xss = await cdp.evaluate(`(() => {
     const malicious = ${JSON.stringify(JSON.stringify({
       app: 'MooreStudio',
+      schemaVersion: 1,
       version: '4.0',
       states: [{
         id: 'x0',
@@ -444,6 +457,35 @@ try {
   assert(table.text.includes('<img'), 'table lost the escaped raw text');
   passed++;
   console.log('✓ HTML escaping in Moore table');
+
+  const textInspector = await cdp.evaluate(`(() => {
+    const project = {
+      app: 'MooreStudio',
+      schemaVersion: window.MooreCore.SCHEMA_VERSION,
+      version: window.MooreCore.APP_VERSION,
+      states: [],
+      transitions: [],
+      annotations: [{
+        id: 'txt1', type: 'text', x: 40, y: 40, text: 'Hola', fill: '#FF0000',
+        stroke: '#0F172A', fontSize: 18
+      }],
+      savedViews: []
+    };
+    window.MooreFeatures.importText(JSON.stringify(project), 'text.moore.json');
+    const T = window.__MooreTest;
+    T.selectAnnotation('txt1');
+    T.syncInspectorUI();
+    return {
+      fillHidden: document.getElementById('ann-field-fill-box').classList.contains('hidden'),
+      strokeLabel: document.getElementById('ann-stroke-label').textContent,
+      strokeSpan: document.getElementById('ann-field-stroke-box').style.gridColumn
+    };
+  })()`);
+  assert(textInspector.fillHidden, 'free text should not expose the unused fill control');
+  assert(textInspector.strokeLabel === 'Color del texto', `unexpected text color label: ${textInspector.strokeLabel}`);
+  assert(textInspector.strokeSpan === '1 / -1', 'text color control should span the row');
+  passed++;
+  console.log('✓ text inspector hides fill and relabels stroke');
 
   console.log(`\nE2E passed: ${passed} checks`);
   if (cdp.exceptions.length) {

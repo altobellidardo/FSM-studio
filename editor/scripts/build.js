@@ -1,8 +1,9 @@
 /*
- * Build two single-file versions from editor/ sources:
- * - MooreStudio.html      readable, inlined CSS/JS (debug/friendly)
- * - MooreStudio.min.html  minified production build
- * External CDN libraries stay external by design.
+ * Build three single-file versions from editor/ sources:
+ * - MooreStudio.html          readable, inlined CSS/JS (debug/friendly)
+ * - MooreStudio.min.html      minified production build
+ * - MooreStudio.offline.html  minified + vendored Tailwind/Lucide/jsPDF
+ * External CDN libraries stay external in the first two by design.
  */
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -12,13 +13,16 @@ const indexPath = join(root, 'index.html');
 const outputDir = join(root, 'dist');
 const outputFullPath = join(outputDir, 'MooreStudio.html');
 const outputMinPath = join(outputDir, 'MooreStudio.min.html');
+const outputOfflinePath = join(outputDir, 'MooreStudio.offline.html');
 
 const html = readFileSync(indexPath, 'utf8');
 const css = readFileSync(join(root, 'css', 'styles.css'), 'utf8');
 
 const scriptOrder = [
   'js/core/sanitize.js',
+  'js/core/schema.js',
   'js/core/import.js',
+  'js/core/serialize.js',
   'js/core/validator.js',
   'js/core/simulator.js',
   'js/app.js',
@@ -39,6 +43,62 @@ const localAssets = [
 for (const asset of localAssets) {
   if (!existsSync(join(root, asset))) {
     throw new Error(`Missing local asset: ${asset}`);
+  }
+}
+
+const vendorDir = join(root, 'vendor');
+const vendorFiles = {
+  tailwind: 'tailwind-3.4.17.js',
+  lucide: 'lucide-0.469.0.min.js',
+  jspdf: 'jspdf-2.5.1.umd.min.js'
+};
+
+function readVendor(key) {
+  const path = join(vendorDir, vendorFiles[key]);
+  if (!existsSync(path)) {
+    throw new Error(`Missing offline dependency: vendor/${vendorFiles[key]}`);
+  }
+  return readFileSync(path, 'utf8');
+}
+
+function inlineOfflineDependencies(source) {
+  const dependencies = [
+    {
+      name: 'Tailwind CSS',
+      pattern: /<script[^>]+src="https:\/\/cdn\.tailwindcss\.com\/3\.4\.17"[^>]*><\/script>/,
+      content: readVendor('tailwind')
+    },
+    {
+      name: 'Lucide',
+      pattern: /<script[^>]+src="https:\/\/unpkg\.com\/lucide@0\.469\.0\/dist\/umd\/lucide\.min\.js"[^>]*><\/script>/,
+      content: readVendor('lucide')
+    },
+    {
+      name: 'jsPDF',
+      pattern: /<script[^>]+src="https:\/\/cdnjs\.cloudflare\.com\/ajax\/libs\/jspdf\/2\.5\.1\/jspdf\.umd\.min\.js"[^>]*><\/script>/,
+      content: readVendor('jspdf')
+    }
+  ];
+
+  let output = source;
+  for (const dependency of dependencies) {
+    if (!dependency.pattern.test(output)) {
+      throw new Error(`Could not find ${dependency.name} CDN tag for the offline build`);
+    }
+    output = output.replace(dependency.pattern, () => `<script>\n${dependency.content}\n</script>`);
+  }
+
+  const googleFonts = /<link[^>]+href="https:\/\/fonts\.googleapis\.com[^"]*"[^>]*>/;
+  if (!googleFonts.test(output)) {
+    throw new Error('Could not find the Google Fonts tag for the offline build');
+  }
+  return output.replace(googleFonts, '');
+}
+
+function assertNoExternalReferences(source, label) {
+  const unresolved = source.match(/<(?:script|link)[^>]+(?:src|href)="https?:\/\//g);
+  if (unresolved) {
+    throw new Error(`${label} still contains external references: ${unresolved.join(', ')}`);
   }
 }
 
@@ -153,7 +213,8 @@ function minifyHtml(input) {
   return output.replace(/\u0000(\d+)\u0000/g, (_, index) => protectedBlocks[Number(index)]);
 }
 
-function buildMinified() {
+function buildMinified(options) {
+  const offline = !!(options && options.offline);
   const combinedJs = sources.map(entry => entry.source).join('\n;\n');
   const transpiler = new Bun.Transpiler({ loader: 'js', minify: true, target: 'browser' });
   const minifiedJs = transpiler.transformSync(combinedJs);
@@ -163,26 +224,32 @@ function buildMinified() {
 
   const strippedHtml = html.replace(/<!--(?!\[if)[\s\S]*?-->/g, '');
   let output = inlineCss(strippedHtml, minifyCss(css));
+  if (offline) output = inlineOfflineDependencies(output);
 
   const scriptBlock = /(?:[ \t]*<script[^>]+src="\.\/js\/[^"]+"><\/script>[ \t]*\r?\n?)+/;
   if (!scriptBlock.test(output)) throw new Error('Could not find the local script block');
   output = output.replace(scriptBlock, () => `<script>\n${minifiedJs}\n</script>`);
 
-  assertNoLocalReferences(output, 'Minified build');
-  return addBanner(minifyHtml(output), 'Minified build');
+  assertNoLocalReferences(output, offline ? 'Offline build' : 'Minified build');
+  if (offline) assertNoExternalReferences(output, 'Offline build');
+  return addBanner(minifyHtml(output), offline ? 'Offline minified build' : 'Minified build');
 }
 
 mkdirSync(outputDir, { recursive: true });
 
 const full = buildFull();
 const minified = buildMinified();
+const offline = buildMinified({ offline: true });
 
 writeFileSync(outputFullPath, full, 'utf8');
 writeFileSync(outputMinPath, minified, 'utf8');
+writeFileSync(outputOfflinePath, offline, 'utf8');
 
 const fullKb = (Buffer.byteLength(full, 'utf8') / 1024).toFixed(1);
 const minKb = (Buffer.byteLength(minified, 'utf8') / 1024).toFixed(1);
+const offlineKb = (Buffer.byteLength(offline, 'utf8') / 1024).toFixed(1);
 const reduction = (100 - (Buffer.byteLength(minified, 'utf8') / Buffer.byteLength(full, 'utf8')) * 100).toFixed(1);
 
 console.log(`Built ${outputFullPath} (${fullKb} KB)`);
 console.log(`Built ${outputMinPath} (${minKb} KB, -${reduction}%)`);
+console.log(`Built ${outputOfflinePath} (${offlineKb} KB, self-contained)`);

@@ -9,7 +9,8 @@
     "build": "bun run scripts/build.js",
     "test": "bun test",
     "test:e2e": "bun run tests/e2e.mjs",
-    "verify": "bun run build && bun test && bun run test:e2e"
+    "test:offline": "bun run tests/e2e.mjs MooreStudio.offline.html",
+    "verify": "bun run build && bun test && bun run test:e2e && bun run test:offline"
   },
   "engines": {
     "bun": ">=1.2.0"
