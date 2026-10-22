@@ -3440,13 +3440,38 @@
       cpRender();
     }
     function cpDrag(el, fn) {
-      el.addEventListener('pointerdown', e => {
-        e.stopPropagation();
-        el.setPointerCapture(e.pointerId);
+      let activePointerId = null;
+
+      const update = e => {
+        if (activePointerId !== null && e.pointerId !== activePointerId) return;
+        e.preventDefault();
         fn(e);
-        el.onpointermove = fn;
+      };
+
+      const end = e => {
+        if (activePointerId !== null && e.pointerId !== activePointerId) return;
+        activePointerId = null;
+        el.removeEventListener('pointermove', update);
+        el.removeEventListener('pointerup', end);
+        el.removeEventListener('pointercancel', end);
+        el.removeEventListener('lostpointercapture', end);
+        try {
+          if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
+        } catch (error) { /* capture already released */ }
+      };
+
+      el.addEventListener('pointerdown', e => {
+        if (activePointerId !== null) return;
+        e.stopPropagation();
+        e.preventDefault();
+        activePointerId = e.pointerId;
+        try { el.setPointerCapture(e.pointerId); } catch (error) { /* fallback to element events */ }
+        update(e);
+        el.addEventListener('pointermove', update, { passive: false });
+        el.addEventListener('pointerup', end);
+        el.addEventListener('pointercancel', end);
+        el.addEventListener('lostpointercapture', end);
       });
-      el.addEventListener('pointerup', () => { el.onpointermove = null; });
     }
     const clamp01 = v => (v >= 0 ? Math.min(1, v) : 0);
     cpDrag(cpSv, e => {

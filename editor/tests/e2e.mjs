@@ -546,6 +546,67 @@ try {
   passed++;
   console.log('✓ drag still moves after the threshold');
 
+  const colorPicker = await cdp.evaluate(`(() => {
+    document.getElementById('col-state-fill').click();
+    const cp = document.getElementById('cp');
+    const sv = document.getElementById('cp-sv').getBoundingClientRect();
+    const hue = document.getElementById('cp-h').getBoundingClientRect();
+    const state = window.MooreFeatures.getAppState().states.find(s => s.id === 'qdrag');
+    return {
+      open: !cp.classList.contains('hidden'),
+      fill: state.fill,
+      sv: { left: sv.left, top: sv.top, width: sv.width, height: sv.height },
+      hue: { left: hue.left, top: hue.top, width: hue.width, height: hue.height }
+    };
+  })()`);
+  assert(colorPicker.open, 'color picker did not open');
+
+  await mouseDrag(
+    colorPicker.sv.left + colorPicker.sv.width * 0.15,
+    colorPicker.sv.top + colorPicker.sv.height * 0.15,
+    colorPicker.sv.left + colorPicker.sv.width * 0.75,
+    colorPicker.sv.top + colorPicker.sv.height * 0.75
+  );
+  const afterSvDrag = await cdp.evaluate(
+    `window.MooreFeatures.getAppState().states.find(s => s.id === 'qdrag').fill`
+  );
+  assert(afterSvDrag !== colorPicker.fill, 'dragging the saturation/value pad did not change the color');
+
+  await mouseDrag(
+    colorPicker.hue.left + colorPicker.hue.width * 0.1,
+    colorPicker.hue.top + colorPicker.hue.height / 2,
+    colorPicker.hue.left + colorPicker.hue.width * 0.8,
+    colorPicker.hue.top + colorPicker.hue.height / 2
+  );
+  const afterHueDrag = await cdp.evaluate(
+    `window.MooreFeatures.getAppState().states.find(s => s.id === 'qdrag').fill`
+  );
+  assert(afterHueDrag !== afterSvDrag, 'dragging the hue bar did not change the color');
+  passed++;
+  console.log('✓ color picker supports dragging on pad and hue bar');
+
+  await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
+  const touchStart = {
+    x: colorPicker.hue.left + colorPicker.hue.width * 0.3,
+    y: colorPicker.hue.top + colorPicker.hue.height / 2,
+    id: 1
+  };
+  const touchEnd = {
+    x: colorPicker.hue.left + colorPicker.hue.width * 0.6,
+    y: colorPicker.hue.top + colorPicker.hue.height / 2,
+    id: 1
+  };
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [touchStart] });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [touchEnd] });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await sleep(80);
+  const afterTouchDrag = await cdp.evaluate(
+    `window.MooreFeatures.getAppState().states.find(s => s.id === 'qdrag').fill`
+  );
+  assert(afterTouchDrag !== afterHueDrag, 'touch dragging the hue bar did not change the color');
+  passed++;
+  console.log('✓ color picker supports touch dragging');
+
   console.log(`\nE2E passed: ${passed} checks`);
   if (cdp.exceptions.length) {
     console.warn(`Runtime exceptions observed (non-fatal): ${cdp.exceptions.length}`);

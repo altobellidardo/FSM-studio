@@ -112,6 +112,12 @@
     .cp-btn:hover {
       transform: scale(1.05);
     }
+    #cp-sv,
+    #cp-h {
+      touch-action: none;
+      -webkit-user-select: none;
+      user-select: none;
+    }
     .mode-btn.on svg,
     #btn-multi.on svg {
       color: #ffffff !important;
