@@ -1728,6 +1728,11 @@
     /********************************************************************
      * 7. MULTI-TOUCH, MOUSE & POINTER INTERACTION ENGINE (ATOMIC & RAF)
      ********************************************************************/
+    const DRAG_THRESHOLD_PX = 5;
+    const DRAG_THRESHOLD_ACTIONS = new Set([
+      'move-state', 'move-ann', 'resize-state', 'resize-ann', 'resize-label',
+      'label-drag', 'curve-handle', 'marquee'
+    ]);
     const activePointers = new Map();
     let gestureState = {
       isPinching: false,
@@ -1738,6 +1743,8 @@
       dragTargetId: null,
       dragOffsetX: 0,
       dragOffsetY: 0,
+      startClientX: 0,
+      startClientY: 0,
       hasMoved: false,
       rightClickStart: null,
       group: null,
@@ -1765,6 +1772,13 @@
       const midX = (p1.clientX + p2.clientX) / 2;
       const midY = (p1.clientY + p2.clientY) / 2;
       return { dist, midX, midY };
+    }
+
+    function dragThresholdPassed(e) {
+      return Math.hypot(
+        e.clientX - gestureState.startClientX,
+        e.clientY - gestureState.startClientY
+      ) >= DRAG_THRESHOLD_PX;
     }
 
     function onPointerDown(e) {
@@ -1856,6 +1870,8 @@
 
       if (activePointers.size > 2) return;
 
+      gestureState.startClientX = e.clientX;
+      gestureState.startClientY = e.clientY;
       gestureState.hasMoved = false;
       gestureState.group = null;
       gestureState.pendingSingle = null;
@@ -2053,6 +2069,12 @@
       }
 
       if (!gestureState.dragAction) return;
+
+      if (!gestureState.hasMoved &&
+          DRAG_THRESHOLD_ACTIONS.has(gestureState.dragAction) &&
+          !dragThresholdPassed(e)) {
+        return;
+      }
 
       if (gestureState.dragAction === 'right-pan') {
         const rc = gestureState.rightClickStart;

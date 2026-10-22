@@ -432,12 +432,14 @@ try {
     window.__MooreTest.openSearchModal();
     window.__MooreTest.renderSearchResults('');
     const nameInput = document.querySelector('#search-results-list .st-name-edit');
-    return {
+    const result = {
       injected: !!document.querySelector('#search-results-list img'),
       executed: window.__xss === 1,
       value: nameInput ? nameInput.value : null,
       projectName: document.getElementById('draft-name').textContent
     };
+    document.getElementById('search-modal-close').click();
+    return result;
   })()`);
   assert(xss.injected === false, 'user name was injected as HTML');
   assert(xss.executed === false, 'onerror payload executed');
@@ -486,6 +488,63 @@ try {
   assert(textInspector.strokeSpan === '1 / -1', 'text color control should span the row');
   passed++;
   console.log('✓ text inspector hides fill and relabels stroke');
+
+  const dragState = await cdp.evaluate(`(async () => {
+    const project = {
+      app: 'MooreStudio',
+      schemaVersion: window.MooreCore.SCHEMA_VERSION,
+      version: window.MooreCore.APP_VERSION,
+      states: [{
+        id: 'qdrag', name: 'qdrag', output: '0', x: 512, y: 112, isInitial: true
+      }],
+      transitions: [],
+      annotations: [],
+      savedViews: []
+    };
+    window.MooreFeatures.importText(JSON.stringify(project), 'drag.moore.json');
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const state = window.MooreFeatures.getAppState().states.find(s => s.id === 'qdrag');
+    const circle = document.querySelector('[data-state-id="qdrag"] circle');
+    const rect = circle.getBoundingClientRect();
+    return { x: state.x, y: state.y, cx: rect.left + rect.width / 2, cy: rect.top + rect.height / 2 };
+  })()`);
+
+  async function mouseDrag(fromX, fromY, toX, toY) {
+    await cdp.send('Input.dispatchMouseEvent', {
+      type: 'mousePressed', x: fromX, y: fromY, button: 'left', buttons: 1, clickCount: 1
+    });
+    await cdp.send('Input.dispatchMouseEvent', {
+      type: 'mouseMoved', x: toX, y: toY, button: 'left', buttons: 1
+    });
+    await cdp.send('Input.dispatchMouseEvent', {
+      type: 'mouseReleased', x: toX, y: toY, button: 'left', buttons: 0, clickCount: 1
+    });
+    await sleep(60);
+  }
+
+  await mouseDrag(dragState.cx, dragState.cy, dragState.cx + 2, dragState.cy + 2);
+  const afterJitter = await cdp.evaluate(`(() => {
+    const state = window.MooreFeatures.getAppState().states.find(s => s.id === 'qdrag');
+    return { x: state.x, y: state.y, selected: window.MooreFeatures.getAppState().selIds.has('qdrag') };
+  })()`);
+  assert(afterJitter.x === dragState.x && afterJitter.y === dragState.y, 'a click with tiny jitter moved the state');
+  assert(afterJitter.selected, 'the click did not select the state');
+  passed++;
+  console.log('✓ click selects without moving');
+
+  const dragBefore = await cdp.evaluate(`(() => {
+    const state = window.MooreFeatures.getAppState().states.find(s => s.id === 'qdrag');
+    const rect = document.querySelector('[data-state-id="qdrag"] circle').getBoundingClientRect();
+    return { x: state.x, y: state.y, cx: rect.left + rect.width / 2, cy: rect.top + rect.height / 2 };
+  })()`);
+  await mouseDrag(dragBefore.cx, dragBefore.cy, dragBefore.cx + 10, dragBefore.cy + 10);
+  const afterDrag = await cdp.evaluate(`(() => {
+    const state = window.MooreFeatures.getAppState().states.find(s => s.id === 'qdrag');
+    return { x: state.x, y: state.y };
+  })()`);
+  assert(afterDrag.x !== dragBefore.x || afterDrag.y !== dragBefore.y, 'a real drag was blocked by the threshold');
+  passed++;
+  console.log('✓ drag still moves after the threshold');
 
   console.log(`\nE2E passed: ${passed} checks`);
   if (cdp.exceptions.length) {
