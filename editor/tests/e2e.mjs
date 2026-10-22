@@ -72,7 +72,7 @@ class CDP {
         return;
       }
       if (message.method === 'Runtime.exceptionThrown') {
-        this.exceptions.push(message.params.exceptionDetails?.text || 'Runtime exception');
+        this.exceptions.push(message.params.exceptionDetails?.exception?.description || message.params.exceptionDetails?.text || 'Runtime exception');
       }
     });
   }
@@ -606,6 +606,193 @@ try {
   assert(afterTouchDrag !== afterHueDrag, 'touch dragging the hue bar did not change the color');
   passed++;
   console.log('✓ color picker supports touch dragging');
+
+  // Re-import a standard project with states and transitions for the next tests
+  await cdp.evaluate(`(async () => {
+    const project = ${projectJson()};
+    window.MooreFeatures.importText(JSON.stringify(project), 'test.moore.json');
+    window.MooreFeatures.closeValidator();
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  })()`);
+
+  // Test State Decimal to Binary Converter
+  await cdp.evaluate(`window.__MooreTest.selectState('q0')`);
+  await cdp.evaluate(`(() => {
+    const decInput = document.getElementById('inp-state-output-dec');
+    const bitsInput = document.getElementById('inp-state-output-bits');
+    decInput.value = '5';
+    bitsInput.value = '4';
+    decInput.dispatchEvent(new Event('input'));
+    decInput.dispatchEvent(new Event('change'));
+  })()`);
+  const outputBinary = await cdp.evaluate(`window.MooreFeatures.getAppState().states.find(s => s.id === 'q0').output`);
+  assert(outputBinary === '0101', `expected binary 0101, got ${outputBinary}`);
+
+  // Test expanding bit width
+  await cdp.evaluate(`(() => {
+    const bitsInput = document.getElementById('inp-state-output-bits');
+    bitsInput.value = '8';
+    bitsInput.dispatchEvent(new Event('input'));
+  })()`);
+  const outputBinary8 = await cdp.evaluate(`window.MooreFeatures.getAppState().states.find(s => s.id === 'q0').output`);
+  assert(outputBinary8 === '00000101', `expected binary 00000101, got ${outputBinary8}`);
+
+  // Test typing binary syncs to decimal
+  await cdp.evaluate(`(() => {
+    const outInput = document.getElementById('inp-state-output');
+    outInput.value = '111';
+    outInput.dispatchEvent(new Event('input'));
+  })()`);
+  const syncedDec = await cdp.evaluate(`document.getElementById('inp-state-output-dec').value`);
+  const syncedBits = await cdp.evaluate(`document.getElementById('inp-state-output-bits').value`);
+  assert(syncedDec === '7', `expected decimal 7, got ${syncedDec}`);
+  assert(syncedBits === '3', `expected bits 3, got ${syncedBits}`);
+  passed++;
+  console.log('✓ state inspector converts decimal to binary and syncs bit width');
+
+  // Test arrow stroke width slider and "Igualar a todas"
+  await cdp.evaluate(`window.__MooreTest.selectTransition('t0')`);
+  await cdp.evaluate(`(() => {
+    const rng = document.getElementById('rng-trans-width');
+    rng.value = '5.5';
+    rng.dispatchEvent(new Event('input'));
+    rng.dispatchEvent(new Event('change'));
+  })()`);
+  const t0Width = await cdp.evaluate(`window.MooreFeatures.getAppState().transitions.find(t => t.id === 't0').strokeWidth`);
+  assert(t0Width === 5.5, `expected strokeWidth 5.5, got ${t0Width}`);
+
+  await cdp.evaluate(`document.getElementById('btn-trans-width-all').click()`);
+  const allWidthsMatch = await cdp.evaluate(`window.MooreFeatures.getAppState().transitions.every(t => t.strokeWidth === 5.5)`);
+  assert(allWidthsMatch, 'not all transitions matched strokeWidth 5.5 after clicking Igualar a todas');
+  passed++;
+  console.log('✓ transition stroke width slider and "Igualar a todas" button');
+
+  // Test arrow label size "Igualar a todas"
+  await cdp.evaluate(`(() => {
+    const rng = document.getElementById('rng-trans-labelsize');
+    rng.value = '22';
+    rng.dispatchEvent(new Event('input'));
+    rng.dispatchEvent(new Event('change'));
+  })()`);
+  await cdp.evaluate(`document.getElementById('btn-trans-labelsize-all').click()`);
+  const allLabelsMatch = await cdp.evaluate(`window.MooreFeatures.getAppState().transitions.every(t => t.labelSize === 22)`);
+  assert(allLabelsMatch, 'not all transitions matched labelSize 22 after clicking Igualar a todas');
+  passed++;
+  console.log('✓ transition label size "Igualar a todas" button');
+
+  // Test tablet mode: touch only pans canvas, stylus/pen uses tools
+  await cdp.evaluate(`window.MooreFeatures.setTabletMode(true)`);
+  const isTablet = await cdp.evaluate(`window.MooreFeatures.isTabletMode()`);
+  assert(isTablet, 'tablet mode was not set');
+
+  const initialViewX = await cdp.evaluate(`window.MooreFeatures.getAppState().view.x`);
+  const canvasBox = await cdp.evaluate(`(() => {
+    const r = document.getElementById('main-svg').getBoundingClientRect();
+    return { left: r.left, top: r.top, width: r.width, height: r.height };
+  })()`);
+
+  // Close any open popovers (like color picker)
+  await cdp.evaluate(`(() => {
+    const cp = document.getElementById('cp');
+    if (cp) cp.classList.add('hidden');
+  })()`);
+  await sleep(50);
+  await cdp.send('Input.dispatchTouchEvent', {
+    type: 'touchStart',
+    touchPoints: [{ x: canvasBox.left + 200, y: canvasBox.top + 200, id: 1 }]
+  });
+  await cdp.send('Input.dispatchTouchEvent', {
+    type: 'touchMove',
+    touchPoints: [{ x: canvasBox.left + 260, y: canvasBox.top + 200, id: 1 }]
+  });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await sleep(60);
+
+  const newViewX = await cdp.evaluate(`window.MooreFeatures.getAppState().view.x`);
+  assert(Math.abs(newViewX - (initialViewX + 60)) <= 2, `touch did not pan canvas properly: ${newViewX} vs ${initialViewX + 60}`);
+
+  // In tablet mode, touch tapping state element must NOT select it (only pan)
+  await cdp.evaluate(`(() => {
+    const app = window.MooreFeatures.getAppState();
+    app.selectedStateId = null;
+    app.selIds.clear();
+  })()`);
+  await cdp.send('Input.dispatchTouchEvent', {
+    type: 'touchStart',
+    touchPoints: [{ x: canvasBox.left + 100, y: canvasBox.top + 100, id: 2 }]
+  });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await sleep(60);
+  const selectedAfterTouch = await cdp.evaluate(`window.MooreFeatures.getAppState().selectedStateId`);
+  assert(selectedAfterTouch === null, 'touch tap should not select elements when in tablet mode');
+
+  passed++;
+  console.log('✓ tablet mode allows fingers only to pan canvas and reserves tools for pen');
+
+  // Test Export Preview Modal & Offset Fix
+  const svgExport = await cdp.evaluate(`(() => {
+    const res = window.__MooreTest.buildExportSvgClone({ transparent: true });
+    return {
+      width: res.width,
+      height: res.height,
+      hasTranslation: res.svgString.includes('<g transform="translate('),
+      hasSvgDefs: res.svgString.includes('<defs')
+    };
+  })()`);
+  assert(svgExport.width > 100 && svgExport.height > 100, `unexpected export dimensions: ${svgExport.width}x${svgExport.height}`);
+  assert(svgExport.hasTranslation, 'export SVG is missing translate wrapper, which causes offset elements');
+  assert(svgExport.hasSvgDefs, 'export SVG is missing marker defs');
+
+  const svgOpaque = await cdp.evaluate(`window.__MooreTest.buildExportSvgClone({ transparent: false }).svgString`);
+  assert(svgOpaque.includes('<rect width="100%" height="100%" fill="#FFFFFF" />'), 'opaque export is missing white background rect');
+
+  // Test opening export preview modal
+  await cdp.evaluate(`window.__MooreTest.openExportPreview('png-white')`);
+  const modalState = await cdp.evaluate(`(() => {
+    const modal = document.getElementById('export-preview-modal');
+    const img = document.getElementById('export-preview-img');
+    const dims = document.getElementById('export-preview-dims').textContent;
+    const btnLabel = document.getElementById('export-download-label').textContent;
+    return {
+      open: !modal.classList.contains('hidden'),
+      hasImgSrc: !!img.src && img.src.startsWith('blob:'),
+      dims,
+      btnLabel
+    };
+  })()`);
+  assert(modalState.open, 'export preview modal did not open');
+  assert(modalState.hasImgSrc, 'export preview image src was not set');
+  assert(modalState.btnLabel === 'Descargar PNG', `unexpected button label: ${modalState.btnLabel}`);
+
+  // Test switching format inside modal to transparent PNG
+  await cdp.evaluate(`document.querySelector('[data-exp-fmt="png-trans"]').click()`);
+  const transState = await cdp.evaluate(`(() => {
+    const badge = document.getElementById('export-preview-fmt-badge').textContent;
+    const btnLabel = document.getElementById('export-download-label').textContent;
+    const bgShown = !document.getElementById('export-preview-bg').classList.contains('hidden');
+    return { badge, btnLabel, bgShown };
+  })()`);
+  assert(transState.badge.includes('PNG Transparente'), `unexpected badge: ${transState.badge}`);
+  assert(transState.btnLabel === 'Descargar PNG Transparente', `unexpected button label: ${transState.btnLabel}`);
+  assert(transState.bgShown, 'checkerboard background was not shown for transparent PNG preview');
+
+  // Test switching format to PDF
+  await cdp.evaluate(`document.querySelector('[data-exp-fmt="pdf"]').click()`);
+  const pdfState = await cdp.evaluate(`(() => {
+    const badge = document.getElementById('export-preview-fmt-badge').textContent;
+    const btnLabel = document.getElementById('export-download-label').textContent;
+    return { badge, btnLabel };
+  })()`);
+  assert(pdfState.badge.includes('PDF'), `unexpected PDF badge: ${pdfState.badge}`);
+  assert(pdfState.btnLabel === 'Descargar PDF', `unexpected PDF button label: ${pdfState.btnLabel}`);
+
+  // Close modal
+  await cdp.evaluate(`window.__MooreTest.closeExportPreview()`);
+  const modalClosed = await cdp.evaluate(`document.getElementById('export-preview-modal').classList.contains('hidden')`);
+  assert(modalClosed, 'export preview modal did not close');
+
+  passed++;
+  console.log('✓ export preview modal, centering offset fix, and format options');
 
   console.log(`\nE2E passed: ${passed} checks`);
   if (cdp.exceptions.length) {

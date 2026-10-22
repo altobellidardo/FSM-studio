@@ -666,7 +666,15 @@
     saveNow,
     updateSaveStatus,
     getLastSimulation: () => lastSimulation,
-    getAppState: () => appState
+    getAppState: () => appState,
+    setTabletMode: (val) => {
+      if (typeof appState !== 'undefined') {
+        appState.tabletMode = !!val;
+        appState.tabletModeOverride = !!val;
+        if (typeof syncTabletModeUI === 'function') syncTabletModeUI();
+      }
+    },
+    isTabletMode: () => (typeof appState !== 'undefined' ? !!appState.tabletMode : false)
   };
 
   // Small, explicitly opt-in surface used by the Edge E2E suite. It is only
@@ -674,6 +682,8 @@
   // their editor internals private.
   if (location.search.includes('e2e=1')) {
     window.__MooreTest = {
+      selectState,
+      selectTransition,
       toggleState,
       toggleAnnotation,
       selectAnnotation,
@@ -682,7 +692,11 @@
       openSearchModal,
       renderSearchResults,
       openTableModal,
-      closeTableModal
+      closeTableModal,
+      openExportPreview,
+      closeExportPreview,
+      buildExportSvgClone,
+      calculateDiagramBounds
     };
   }
 })();

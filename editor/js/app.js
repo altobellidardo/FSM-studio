@@ -66,6 +66,9 @@
       historyDrawerOpen: false,
       presentationActive: false,
       presentationIndex: 0,
+      tabletMode: false,
+      tabletModeOverride: undefined,
+      hasPen: false,
       states: [],
       transitions: [],
       annotations: [],
@@ -959,7 +962,7 @@
       annotationsFrontLayer.innerHTML = '';
 
       appState.annotations.forEach(ann => {
-        const isSelected = appState.selAnnIds.has(ann.id);
+        const isSelected = !exporting && appState.selAnnIds.has(ann.id);
         const strokeColor = ink(ann.stroke || '#6366F1');
         const fillColor = fillInk(ann.fill || '#FFFFFF');
         const targetLayer = (ann.type === 'sticky' || ann.type === 'text') ? annotationsFrontLayer : annotationsBackLayer;
@@ -1293,7 +1296,7 @@
         const geom = computeTransitionGeometry(t);
         if (!geom) return;
 
-        const isSelected = appState.selTransIds.has(t.id);
+        const isSelected = !exporting && appState.selTransIds.has(t.id);
         const color = ink(t.color || '#1E293B');
         const strokeWidth = t.strokeWidth || 2.5;
         const markerUrl = ensureArrowMarker(color);
@@ -1383,7 +1386,7 @@
       appState.states.forEach(s => {
         if (isStateInCollapsedGroup(s.id)) return;
 
-        const isSelected = appState.selIds.has(s.id);
+        const isSelected = !exporting && appState.selIds.has(s.id);
         const isConnectSource = appState.connectOriginId === s.id;
         const r = s.r || 38;
         const fill = fillInk(s.fill || '#FFFFFF');
@@ -1420,7 +1423,7 @@
           g.appendChild(initLine);
         }
 
-        if (isSelected || isConnectSource) {
+        if (!exporting && (isSelected || isConnectSource)) {
           const halo = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
           halo.setAttribute('r', r + 6);
           halo.setAttribute('fill', 'none');
@@ -1513,6 +1516,7 @@
 
     function renderHandles() {
       handlesLayer.innerHTML = '';
+      if (exporting) return;
 
       if (appState.selectedTransId && appState.selTransIds.size === 1) {
         const t = appState.transitions.find(tr => tr.id === appState.selectedTransId);
@@ -1733,6 +1737,37 @@
       'move-state', 'move-ann', 'resize-state', 'resize-ann', 'resize-label',
       'label-drag', 'curve-handle', 'marquee'
     ]);
+
+    function isTabletDevice() {
+      if (appState.tabletModeOverride !== undefined) return appState.tabletModeOverride;
+      const hasTouch = (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0) || ('ontouchstart' in window);
+      if (!hasTouch) return false;
+      const ua = (typeof navigator !== 'undefined' && navigator.userAgent) ? navigator.userAgent : '';
+      const isIPad = /iPad/i.test(ua) || (typeof navigator !== 'undefined' && navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      const isAndroidTablet = /Android/i.test(ua) && !/Mobile/i.test(ua);
+      const isTabletUA = /Tablet|Silk|PlayBook/i.test(ua);
+      const minDim = Math.min(window.screen?.width || window.innerWidth, window.screen?.height || window.innerHeight);
+      const isCoarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+      return isIPad || isAndroidTablet || isTabletUA || (hasTouch && isCoarse && minDim >= 600);
+    }
+
+    function syncTabletModeUI() {
+      const btn = document.getElementById('btn-tablet-mode');
+      const sep = document.getElementById('sep-tablet-mode');
+      const hasTouch = (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0) || ('ontouchstart' in window);
+      if (!btn) return;
+      if (hasTouch || appState.tabletModeOverride !== undefined || appState.tabletMode) {
+        btn.classList.remove('hidden');
+        if (sep) sep.classList.remove('hidden');
+      }
+      btn.classList.toggle('bg-indigo-50', !!appState.tabletMode);
+      btn.classList.toggle('dark:bg-indigo-950/50', !!appState.tabletMode);
+      btn.classList.toggle('text-indigo-600', !!appState.tabletMode);
+      btn.classList.toggle('dark:text-indigo-400', !!appState.tabletMode);
+      btn.title = appState.tabletMode
+        ? 'Modo Tablet ACTIVO: con dedos solo desplazás el lienzo, el lápiz usa las herramientas'
+        : 'Modo Tablet INACTIVO: clic para activar';
+    }
     const activePointers = new Map();
     let gestureState = {
       isPinching: false,
@@ -1790,6 +1825,36 @@
       if (e.pointerType === 'touch') e.preventDefault();
       const ae = document.activeElement;
       if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA')) ae.blur();
+
+      if (appState.tabletMode && e.pointerType === 'touch') {
+        svg.setPointerCapture(e.pointerId);
+        activePointers.set(e.pointerId, { clientX: e.clientX, clientY: e.clientY });
+
+        if (activePointers.size === 2) {
+          gestureState.isPinching = true;
+          gestureState.dragAction = null;
+          const { dist, midX, midY } = getTwoPointerMetrics();
+          gestureState.initialPinchDist = Math.max(20, dist);
+          gestureState.initialScale = appState.view.scale;
+          gestureState.initialMidWorld = screenToWorld(midX, midY);
+          return;
+        }
+
+        if (activePointers.size > 2) return;
+
+        gestureState.startClientX = e.clientX;
+        gestureState.startClientY = e.clientY;
+        gestureState.hasMoved = false;
+        gestureState.group = null;
+        gestureState.pendingSingle = null;
+        gestureState.pendingSingleTrans = null;
+        gestureState.pendingSingleAnn = null;
+        gestureState.marquee = null;
+        gestureState.dragAction = 'pan';
+        gestureState.dragOffsetX = e.clientX - appState.view.x;
+        gestureState.dragOffsetY = e.clientY - appState.view.y;
+        return;
+      }
 
       const worldPt = screenToWorld(e.clientX, e.clientY);
       const targetEl = e.target;
@@ -2935,6 +3000,7 @@
         inspState.classList.remove('hidden');
         document.getElementById('inp-state-name').value = st.name || '';
         document.getElementById('inp-state-output').value = st.output !== undefined ? st.output : '';
+        syncBinaryToDecimalInput();
         document.getElementById('chk-state-initial').checked = !!st.isInitial;
         document.getElementById('sel-initial-dir').value = st.initialDir || 'left';
         document.getElementById('box-initial-dir').classList.toggle('hidden', !st.isInitial);
@@ -2965,7 +3031,10 @@
         if (!tr) return;
         inspTrans.classList.remove('hidden');
         document.getElementById('inp-trans-label').value = tr.label || '';
-        document.getElementById('sel-trans-width').value = tr.strokeWidth || 2.5;
+
+        const curWidth = tr.strokeWidth || 2.5;
+        document.getElementById('rng-trans-width').value = curWidth;
+        document.getElementById('inp-trans-width').value = curWidth;
 
         const curLabelSize = tr.labelSize || 13.5;
         document.getElementById('rng-trans-labelsize').value = curLabelSize;
@@ -3067,6 +3136,23 @@
     });
     document.getElementById('inp-trans-labelsize').addEventListener('change', () => pushHistoryStep('Cambiar tamaño etiqueta'));
 
+    const btnTransLabelSizeAll = document.getElementById('btn-trans-labelsize-all');
+    if (btnTransLabelSizeAll) {
+      btnTransLabelSizeAll.addEventListener('click', () => {
+        const tr = appState.transitions.find(t => t.id === appState.selectedTransId);
+        if (!tr) return;
+        const targetSize = tr.labelSize || 13.5;
+        appState.transitions.forEach(t => {
+          t.labelSize = targetSize;
+        });
+        appState.defaultLabelSize = targetSize;
+        geometryCache.clear();
+        scheduleRender();
+        pushHistoryStep(`Igualar tamaño de etiqueta (${targetSize}px) a todas las flechas`);
+        showToast(`Tamaño de etiqueta (${targetSize}px) aplicado a todas las flechas`);
+      });
+    }
+
     // 3. Annotation Font Size
     document.getElementById('rng-ann-fontsize').addEventListener('input', e => {
       const val = parseInt(e.target.value, 10);
@@ -3092,11 +3178,65 @@
     });
     document.getElementById('inp-state-name').addEventListener('change', () => pushHistoryStep('Renombrar estado'));
 
+    function syncDecimalToBinaryOutput(triggerHistory = false) {
+      const decInput = document.getElementById('inp-state-output-dec');
+      const bitsInput = document.getElementById('inp-state-output-bits');
+      const outputInput = document.getElementById('inp-state-output');
+      const st = stateMap.get(appState.selectedStateId);
+      if (!st || !decInput || !bitsInput || !outputInput) return;
+
+      const rawDec = decInput.value.trim();
+      if (rawDec === '') return;
+
+      const decVal = parseInt(rawDec, 10);
+      if (isNaN(decVal) || decVal < 0) return;
+
+      let bits = parseInt(bitsInput.value, 10);
+      if (isNaN(bits) || bits < 1) bits = 1;
+      if (bits > 32) bits = 32;
+
+      let bin = (decVal >>> 0).toString(2);
+      if (bin.length < bits) {
+        bin = bin.padStart(bits, '0');
+      } else if (bin.length > bits) {
+        bits = bin.length;
+        bitsInput.value = bits;
+      }
+      outputInput.value = bin;
+      st.output = bin;
+      scheduleRender();
+      if (triggerHistory) pushHistoryStep('Cambiar salida de Moore (binario)');
+    }
+
+    function syncBinaryToDecimalInput() {
+      const decInput = document.getElementById('inp-state-output-dec');
+      const bitsInput = document.getElementById('inp-state-output-bits');
+      const outputInput = document.getElementById('inp-state-output');
+      if (!decInput || !bitsInput || !outputInput) return;
+
+      const val = outputInput.value.trim();
+      if (/^[01]+$/.test(val)) {
+        decInput.value = parseInt(val, 2);
+        bitsInput.value = Math.max(1, Math.min(32, val.length));
+      } else {
+        decInput.value = '';
+      }
+    }
+
     document.getElementById('inp-state-output').addEventListener('input', e => {
       const st = stateMap.get(appState.selectedStateId);
-      if (st) { st.output = e.target.value; scheduleRender(); }
+      if (st) {
+        st.output = e.target.value;
+        syncBinaryToDecimalInput();
+        scheduleRender();
+      }
     });
     document.getElementById('inp-state-output').addEventListener('change', () => pushHistoryStep('Cambiar salida de Moore'));
+
+    document.getElementById('inp-state-output-dec').addEventListener('input', () => syncDecimalToBinaryOutput(false));
+    document.getElementById('inp-state-output-dec').addEventListener('change', () => syncDecimalToBinaryOutput(true));
+    document.getElementById('inp-state-output-bits').addEventListener('input', () => syncDecimalToBinaryOutput(false));
+    document.getElementById('inp-state-output-bits').addEventListener('change', () => syncDecimalToBinaryOutput(true));
 
     document.getElementById('chk-state-initial').addEventListener('change', e => {
       const st = stateMap.get(appState.selectedStateId);
@@ -3132,14 +3272,39 @@
     });
     document.getElementById('inp-trans-label').addEventListener('change', () => pushHistoryStep('Cambiar condición flecha'));
 
-    document.getElementById('sel-trans-width').addEventListener('change', e => {
+    document.getElementById('rng-trans-width').addEventListener('input', e => {
+      const val = parseFloat(e.target.value);
+      document.getElementById('inp-trans-width').value = val;
       const tr = appState.transitions.find(t => t.id === appState.selectedTransId);
-      if (tr) {
-        tr.strokeWidth = parseFloat(e.target.value);
-        pushHistoryStep('Cambiar grosor flecha');
-        scheduleRender();
-      }
+      if (tr) { tr.strokeWidth = val; geometryCache.clear(); scheduleRender(); }
     });
+    document.getElementById('rng-trans-width').addEventListener('change', () => pushHistoryStep('Cambiar grosor flecha'));
+
+    document.getElementById('inp-trans-width').addEventListener('input', e => {
+      let val = parseFloat(e.target.value);
+      if (isNaN(val)) return;
+      val = Math.min(8, Math.max(1, val));
+      document.getElementById('rng-trans-width').value = val;
+      const tr = appState.transitions.find(t => t.id === appState.selectedTransId);
+      if (tr) { tr.strokeWidth = val; geometryCache.clear(); scheduleRender(); }
+    });
+    document.getElementById('inp-trans-width').addEventListener('change', () => pushHistoryStep('Cambiar grosor flecha'));
+
+    const btnTransWidthAll = document.getElementById('btn-trans-width-all');
+    if (btnTransWidthAll) {
+      btnTransWidthAll.addEventListener('click', () => {
+        const tr = appState.transitions.find(t => t.id === appState.selectedTransId);
+        if (!tr) return;
+        const targetWidth = tr.strokeWidth || 2.5;
+        appState.transitions.forEach(t => {
+          t.strokeWidth = targetWidth;
+        });
+        geometryCache.clear();
+        scheduleRender();
+        pushHistoryStep(`Igualar grosor (${targetWidth}px) a todas las flechas`);
+        showToast(`Grosor de trazo (${targetWidth}px) aplicado a todas las flechas`);
+      });
+    }
 
     document.getElementById('chk-trans-dashed').addEventListener('change', e => {
       const tr = appState.transitions.find(t => t.id === appState.selectedTransId);
@@ -4000,184 +4165,63 @@
           return;
         }
 
-        if (appState.states.length === 0 && appState.annotations.length === 0) {
-          showToast('El lienzo está vacío');
-          return;
-        }
-
-        try {
-          if (fmt === 'svg') {
-            const { svgString } = buildExportSvgClone();
-            const blob = new Blob([svgString], { type: 'image/svg+xml;charset=utf-8' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = `mef_moore_${new Date().toISOString().slice(0, 10)}.svg`;
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            URL.revokeObjectURL(url);
-            showToast('SVG vectorial exportado');
-            return;
-          }
-
-          if (fmt === 'pdf') {
-            showToast('Generando PDF 100% vectorial...');
-            exportNativeVectorPdf();
-            return;
-          }
-
-          if (fmt === 'png-white' || fmt === 'png-trans') {
-            const isTrans = fmt === 'png-trans';
-            showToast(isTrans ? 'Generando PNG transparente...' : 'Generando PNG...');
-            const { canvas } = await renderDiagramToCanvas(2.5, isTrans);
-            const dataUrl = canvas.toDataURL('image/png');
-            const a = document.createElement('a');
-            a.href = dataUrl;
-            a.download = `mef_moore_${isTrans ? 'transparente_' : ''}${new Date().toISOString().slice(0, 10)}.png`;
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            showToast('PNG exportado correctamente');
-          }
-        } catch(err) {
-          showToast('Error durante la exportación');
-        }
+        openExportPreview(fmt);
       });
     });
 
-    function exportNativeVectorPdf() {
+    let currentExportFmt = 'png-white';
+    let exportPreviewBlobUrl = null;
+    const exportPreviewModal = document.getElementById('export-preview-modal');
+
+    function calculateDiagramBounds() {
       let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+
+      // 1. States + Initial Arrow
       appState.states.forEach(s => {
-        const sr = s.r || 38;
-        minX = Math.min(minX, s.x - sr);
-        maxX = Math.max(maxX, s.x + sr);
-        minY = Math.min(minY, s.y - sr);
-        maxY = Math.max(maxY, s.y + sr);
-      });
-      appState.annotations.forEach(a => {
-        const bounds = a.collapsed ? getCollapsedGroupPillBounds(a) : { w: a.width || 180, h: a.height || 120 };
-        minX = Math.min(minX, a.x);
-        maxX = Math.max(maxX, a.x + bounds.w);
-        minY = Math.min(minY, a.y);
-        maxY = Math.max(maxY, a.y + bounds.h);
-      });
-      const pad = 50;
-      minX -= pad; minY -= pad; maxX += pad; maxY += pad;
-      const w = Math.max(100, maxX - minX);
-      const h = Math.max(100, maxY - minY);
+        if (isStateInCollapsedGroup && isStateInCollapsedGroup(s.id)) return;
+        const r = s.r || 38;
+        minX = Math.min(minX, s.x - r);
+        maxX = Math.max(maxX, s.x + r);
+        minY = Math.min(minY, s.y - r);
+        maxY = Math.max(maxY, s.y + r);
 
-      const { jsPDF } = window.jspdf;
-      const orientation = w >= h ? 'landscape' : 'portrait';
-      const doc = new jsPDF({ orientation, unit: 'pt', format: [w, h] });
-
-      doc.setFillColor(255, 255, 255);
-      doc.rect(0, 0, w, h, 'F');
-
-      const toPdfX = (x) => x - minX;
-      const toPdfY = (y) => y - minY;
-
-      appState.annotations.forEach(a => {
-        const px = toPdfX(a.x), py = toPdfY(a.y);
-        const bounds = a.collapsed ? getCollapsedGroupPillBounds(a) : { w: a.width || 180, h: a.height || 120 };
-        const pw = bounds.w;
-        const ph = bounds.h;
-
-        if (a.type === 'group-box') {
-          doc.setFillColor(243, 244, 246);
-          doc.setDrawColor(99, 102, 241);
-          doc.setLineWidth(1.5);
-          doc.roundedRect(px, py, pw, ph, 8, 8, 'FD');
-          doc.setFontSize(11);
-          doc.setTextColor(79, 70, 229);
-          doc.text(a.title || 'Subdiagrama', px + 12, py + 18);
-        } else if (a.type === 'sticky') {
-          doc.setFillColor(254, 249, 195);
-          doc.setDrawColor(250, 204, 21);
-          doc.setLineWidth(1);
-          doc.roundedRect(px, py, pw, ph, 6, 6, 'FD');
-          doc.setFontSize(10);
-          doc.setTextColor(30, 41, 59);
-          const lines = String(a.text || '').split('\n');
-          lines.forEach((l, i) => doc.text(l, px + 8, py + 16 + i * 14));
-        } else if (a.type === 'text') {
-          doc.setFontSize(a.fontSize || 14);
-          doc.setTextColor(15, 23, 42);
-          doc.text(a.text || '', px, py);
+        if (s.isInitial) {
+          const dir = s.initialDir || 'left';
+          if (dir === 'left') minX = Math.min(minX, s.x - r - 65);
+          else if (dir === 'right') maxX = Math.max(maxX, s.x + r + 65);
+          else if (dir === 'top') minY = Math.min(minY, s.y - r - 65);
+          else if (dir === 'bottom') maxY = Math.max(maxY, s.y + r + 65);
         }
       });
 
+      // 2. Transitions (endpoints, control peaks, self-loops, and label pills)
       appState.transitions.forEach(t => {
         const geom = computeTransitionGeometry(t);
         if (!geom) return;
 
-        doc.setDrawColor(30, 41, 59);
-        doc.setLineWidth(t.strokeWidth || 2);
+        minX = Math.min(minX, geom.sx, geom.ex, geom.handleX);
+        maxX = Math.max(maxX, geom.sx, geom.ex, geom.handleX);
+        minY = Math.min(minY, geom.sy, geom.ey, geom.handleY);
+        maxY = Math.max(maxY, geom.sy, geom.ey, geom.handleY);
 
         if (geom.isLoop) {
-          doc.lines([[geom.c1x - geom.sx, geom.c1y - geom.sy, geom.c2x - geom.sx, geom.c2y - geom.sy, geom.ex - geom.sx, geom.ey - geom.sy]], toPdfX(geom.sx), toPdfY(geom.sy));
-        } else {
-          const cp1x = geom.sx + 2/3 * (geom.handleX - geom.sx);
-          const cp1y = geom.sy + 2/3 * (geom.handleY - geom.sy);
-          const cp2x = geom.ex + 2/3 * (geom.handleX - geom.ex);
-          const cp2y = geom.ey + 2/3 * (geom.handleY - geom.ey);
-          doc.lines([[cp1x - geom.sx, cp1y - geom.sy, cp2x - geom.sx, cp2y - geom.sy, geom.ex - geom.sx, geom.ey - geom.sy]], toPdfX(geom.sx), toPdfY(geom.sy));
+          minX = Math.min(minX, geom.c1x, geom.c2x);
+          maxX = Math.max(maxX, geom.c1x, geom.c2x);
+          minY = Math.min(minY, geom.c1y, geom.c2y);
+          maxY = Math.max(maxY, geom.c1y, geom.c2y);
         }
 
         if (t.label) {
-          doc.setFillColor(255, 255, 255);
-          doc.setDrawColor(203, 213, 225);
-          doc.setLineWidth(1);
-          doc.roundedRect(toPdfX(geom.labelX) - geom.pillWidth / 2, toPdfY(geom.labelY) - geom.pillHeight / 2, geom.pillWidth, geom.pillHeight, 4, 4, 'FD');
-          doc.setFontSize(geom.fontSize || 12);
-          doc.setTextColor(30, 41, 59);
-          doc.text(String(t.label), toPdfX(geom.labelX), toPdfY(geom.labelY) + 3, { align: 'center' });
+          const pw = (geom.pillWidth || 30) / 2 + 8;
+          const ph = (geom.pillHeight || 20) / 2 + 8;
+          minX = Math.min(minX, geom.labelX - pw);
+          maxX = Math.max(maxX, geom.labelX + pw);
+          minY = Math.min(minY, geom.labelY - ph);
+          maxY = Math.max(maxY, geom.labelY + ph);
         }
       });
 
-      appState.states.forEach(s => {
-        if (isStateInCollapsedGroup(s.id)) return;
-        const cx = toPdfX(s.x), cy = toPdfY(s.y);
-        const r = s.r || 38;
-
-        doc.setFillColor(255, 255, 255);
-        doc.setDrawColor(30, 41, 59);
-        doc.setLineWidth(2);
-        doc.circle(cx, cy, r, 'FD');
-
-        if (s.isFinal) {
-          doc.circle(cx, cy, Math.max(16, r - 6), 'S');
-        }
-
-        if (s.format === 'split') {
-          doc.line(cx - r + 4, cy, cx + r - 4, cy);
-          doc.setFontSize(Math.round(r * 0.35));
-          doc.setFont('Inter', 'bold');
-          doc.setTextColor(15, 23, 42);
-          doc.text(s.name || '', cx, cy - r * 0.25, { align: 'center' });
-          doc.setFont('Inter', 'normal');
-          doc.text(String(s.output !== undefined ? s.output : ''), cx, cy + r * 0.5, { align: 'center' });
-        } else {
-          doc.setFontSize(Math.round(r * 0.35));
-          doc.setFont('Inter', 'bold');
-          doc.setTextColor(15, 23, 42);
-          doc.text(`${s.name}/${s.output}`, cx, cy + 3, { align: 'center' });
-        }
-      });
-
-      doc.save(`mef_moore_vector_${new Date().toISOString().slice(0, 10)}.pdf`);
-      showToast('PDF 100% vectorial guardado');
-    }
-
-    function buildExportSvgClone() {
-      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-      appState.states.forEach(s => {
-        const sr = s.r || 38;
-        minX = Math.min(minX, s.x - sr);
-        maxX = Math.max(maxX, s.x + sr);
-        minY = Math.min(minY, s.y - sr);
-        maxY = Math.max(maxY, s.y + sr);
-      });
+      // 3. Annotations (boxes, stickies, text, shapes)
       appState.annotations.forEach(a => {
         const bounds = a.collapsed ? getCollapsedGroupPillBounds(a) : { w: a.width || 180, h: a.height || 120 };
         minX = Math.min(minX, a.x);
@@ -4185,28 +4229,62 @@
         minY = Math.min(minY, a.y);
         maxY = Math.max(maxY, a.y + bounds.h);
       });
+
+      if (!isFinite(minX) || !isFinite(minY)) {
+        minX = 0; minY = 0; maxX = 400; maxY = 300;
+      }
+
       const pad = 40;
-      minX -= pad; minY -= pad; maxX += pad; maxY += pad;
-      const w = Math.max(10, maxX - minX);
-      const h = Math.max(10, maxY - minY);
+      minX -= pad;
+      minY -= pad;
+      maxX += pad;
+      maxY += pad;
 
-      const clone = viewport.cloneNode(true);
-      clone.setAttribute('transform', `translate(${-minX}, ${-minY})`);
+      const width = Math.max(20, Math.ceil(maxX - minX));
+      const height = Math.max(20, Math.ceil(maxY - minY));
 
-      const svgString = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">
-        <style>
-          text { font-family: 'JetBrains Mono', 'Inter', monospace, sans-serif; }
-        </style>
-        ${svgDefs.outerHTML}
-        <rect width="100%" height="100%" fill="#FFFFFF" />
-        ${clone.innerHTML}
-      </svg>`;
-      return { svgString, width: w, height: h };
+      return { minX, minY, maxX, maxY, width, height };
+    }
+
+    function buildExportSvgClone({ transparent = false } = {}) {
+      const bounds = calculateDiagramBounds();
+      const { minX, minY, width, height } = bounds;
+
+      // Render clean unselected state without handles or interactive halos
+      const wasExporting = exporting;
+      exporting = true;
+      renderAll();
+
+      const backAnnClone = document.getElementById('annotations-back-layer').cloneNode(true);
+      const transClone = document.getElementById('transitions-layer').cloneNode(true);
+      const statesClone = document.getElementById('states-layer').cloneNode(true);
+      const frontAnnClone = document.getElementById('annotations-front-layer').cloneNode(true);
+
+      exporting = wasExporting;
+      renderAll();
+
+      const bgRect = transparent ? '' : `<rect width="100%" height="100%" fill="#FFFFFF" />`;
+
+      const svgString = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}">
+  <style>
+    text { font-family: 'JetBrains Mono', 'Inter', monospace, sans-serif; }
+  </style>
+  ${svgDefs.outerHTML}
+  ${bgRect}
+  <g transform="translate(${-minX}, ${-minY})">
+    ${backAnnClone.outerHTML}
+    ${transClone.outerHTML}
+    ${statesClone.outerHTML}
+    ${frontAnnClone.outerHTML}
+  </g>
+</svg>`;
+
+      return { svgString, width, height, minX, minY };
     }
 
     function renderDiagramToCanvas(scale = 2, transparent = false) {
       return new Promise((resolve, reject) => {
-        const { svgString, width, height } = buildExportSvgClone();
+        const { svgString, width, height } = buildExportSvgClone({ transparent });
         const blob = new Blob([svgString], { type: 'image/svg+xml;charset=utf-8' });
         const url = URL.createObjectURL(blob);
         const img = new Image();
@@ -4218,13 +4296,177 @@
           if (!transparent) {
             ctx.fillStyle = '#FFFFFF';
             ctx.fillRect(0, 0, canvas.width, canvas.height);
+          } else {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
           }
           ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
           URL.revokeObjectURL(url);
-          resolve({ canvas, width, height });
+          resolve({ canvas, width, height, svgString });
         };
-        img.onerror = reject;
+        img.onerror = (err) => {
+          URL.revokeObjectURL(url);
+          reject(err);
+        };
         img.src = url;
+      });
+    }
+
+    async function downloadPng(transparent = false) {
+      showToast(transparent ? 'Generando PNG transparente...' : 'Generando PNG...');
+      const { canvas } = await renderDiagramToCanvas(2.5, transparent);
+      const dataUrl = canvas.toDataURL('image/png');
+      const a = document.createElement('a');
+      a.href = dataUrl;
+      a.download = `mef_moore_${transparent ? 'transparente_' : ''}${new Date().toISOString().slice(0, 10)}.png`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      showToast('PNG exportado correctamente');
+    }
+
+    function downloadSvg() {
+      const { svgString } = buildExportSvgClone({ transparent: false });
+      const blob = new Blob([svgString], { type: 'image/svg+xml;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `mef_moore_${new Date().toISOString().slice(0, 10)}.svg`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('SVG vectorial exportado');
+    }
+
+    async function downloadPdf() {
+      showToast('Generando PDF...');
+      const { canvas, width, height } = await renderDiagramToCanvas(3, false);
+      const { jsPDF } = window.jspdf;
+      const orientation = width >= height ? 'landscape' : 'portrait';
+      const doc = new jsPDF({ orientation, unit: 'pt', format: [width, height] });
+      doc.addImage(canvas.toDataURL('image/png'), 'PNG', 0, 0, width, height);
+      doc.save(`mef_moore_${new Date().toISOString().slice(0, 10)}.pdf`);
+      showToast('PDF guardado correctamente');
+    }
+
+    function updateExportPreview() {
+      const isTrans = currentExportFmt === 'png-trans';
+      const previewBg = document.getElementById('export-preview-bg');
+      const previewImg = document.getElementById('export-preview-img');
+      const previewDims = document.getElementById('export-preview-dims');
+      const previewFmtBadge = document.getElementById('export-preview-fmt-badge');
+      const downloadLabel = document.getElementById('export-download-label');
+
+      if (previewBg) previewBg.classList.toggle('hidden', !isTrans);
+      if (previewImg) previewImg.style.background = isTrans ? 'transparent' : '#FFFFFF';
+
+      if (previewFmtBadge) {
+        const labels = {
+          'png-white': 'PNG Blanco',
+          'png-trans': 'PNG Transparente',
+          'svg': 'SVG Vector',
+          'pdf': 'PDF Documento'
+        };
+        previewFmtBadge.textContent = labels[currentExportFmt] || currentExportFmt.toUpperCase();
+      }
+
+      if (downloadLabel) {
+        const btnLabels = {
+          'png-white': 'Descargar PNG',
+          'png-trans': 'Descargar PNG Transparente',
+          'svg': 'Descargar SVG',
+          'pdf': 'Descargar PDF'
+        };
+        downloadLabel.textContent = btnLabels[currentExportFmt] || 'Descargar';
+      }
+
+      document.querySelectorAll('[data-exp-fmt]').forEach(b => {
+        const active = b.dataset.expFmt === currentExportFmt;
+        b.classList.toggle('bg-indigo-600', active);
+        b.classList.toggle('text-white', active);
+        b.classList.toggle('border-indigo-600', active);
+        b.classList.toggle('bg-slate-100', !active);
+        b.classList.toggle('dark:bg-slate-800', !active);
+        b.classList.toggle('text-slate-700', !active);
+        b.classList.toggle('dark:text-slate-200', !active);
+        b.classList.toggle('border-slate-200', !active);
+        b.classList.toggle('dark:border-slate-700', !active);
+      });
+
+      try {
+        const { svgString, width, height } = buildExportSvgClone({ transparent: isTrans });
+        if (previewDims) previewDims.textContent = `${width} × ${height} px`;
+
+        if (exportPreviewBlobUrl) URL.revokeObjectURL(exportPreviewBlobUrl);
+        const blob = new Blob([svgString], { type: 'image/svg+xml;charset=utf-8' });
+        exportPreviewBlobUrl = URL.createObjectURL(blob);
+        if (previewImg) previewImg.src = exportPreviewBlobUrl;
+      } catch (err) {
+        console.error('Error generando vista previa:', err);
+      }
+    }
+
+    function openExportPreview(fmt = 'png-white') {
+      if (appState.states.length === 0 && appState.annotations.length === 0) {
+        showToast('El lienzo está vacío');
+        return;
+      }
+      currentExportFmt = fmt;
+      if (exportPreviewModal) {
+        exportPreviewModal.classList.remove('hidden');
+        exportPreviewModal.classList.add('flex');
+      }
+      updateExportPreview();
+    }
+
+    function closeExportPreview() {
+      if (exportPreviewModal) {
+        exportPreviewModal.classList.add('hidden');
+        exportPreviewModal.classList.remove('flex');
+      }
+      if (exportPreviewBlobUrl) {
+        URL.revokeObjectURL(exportPreviewBlobUrl);
+        exportPreviewBlobUrl = null;
+      }
+    }
+
+    const btnExportCancel = document.getElementById('btn-export-cancel');
+    if (btnExportCancel) btnExportCancel.addEventListener('click', closeExportPreview);
+
+    const btnExportClose = document.getElementById('export-preview-close');
+    if (btnExportClose) btnExportClose.addEventListener('click', closeExportPreview);
+
+    if (exportPreviewModal) {
+      exportPreviewModal.addEventListener('click', e => {
+        if (e.target === exportPreviewModal) closeExportPreview();
+      });
+    }
+
+    document.querySelectorAll('[data-exp-fmt]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        currentExportFmt = btn.dataset.expFmt;
+        updateExportPreview();
+      });
+    });
+
+    const btnExportDownload = document.getElementById('btn-export-download');
+    if (btnExportDownload) {
+      btnExportDownload.addEventListener('click', async () => {
+        closeExportPreview();
+        try {
+          if (currentExportFmt === 'png-white') {
+            await downloadPng(false);
+          } else if (currentExportFmt === 'png-trans') {
+            await downloadPng(true);
+          } else if (currentExportFmt === 'svg') {
+            downloadSvg();
+          } else if (currentExportFmt === 'pdf') {
+            await downloadPdf();
+          }
+        } catch (err) {
+          console.error(err);
+          showToast('Error durante la exportación');
+        }
       });
     }
 
@@ -4779,6 +5021,7 @@
         closeProject();
         closeViewsModal();
         closeColorPicker();
+        closeExportPreview();
         return;
       }
 
@@ -4850,7 +5093,32 @@
     /********************************************************************
      * 15. BOOTSTRAP APPLICATION ON LOAD
      ********************************************************************/
+    window.addEventListener('pointerdown', e => {
+      if (e.pointerType === 'pen' && !appState.hasPen) {
+        appState.hasPen = true;
+        if (!appState.tabletMode && isTabletDevice()) {
+          appState.tabletMode = true;
+          syncTabletModeUI();
+        }
+      }
+    }, { capture: true, passive: true });
+
+    const btnTabletMode = document.getElementById('btn-tablet-mode');
+    if (btnTabletMode) {
+      btnTabletMode.addEventListener('click', () => {
+        appState.tabletMode = !appState.tabletMode;
+        appState.tabletModeOverride = appState.tabletMode;
+        syncTabletModeUI();
+        showToast(appState.tabletMode
+          ? 'Modo Tablet activado: dedos desplazan lienzo, lápiz usa herramientas'
+          : 'Modo Tablet desactivado: dedos editan herramientas'
+        );
+      });
+    }
+
     window.addEventListener('DOMContentLoaded', async () => {
+      appState.tabletMode = isTabletDevice();
+      syncTabletModeUI();
       lucide.createIcons();
       updateSmartGuidesBtn();
       applyGridMode();

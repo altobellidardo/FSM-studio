@@ -338,6 +338,10 @@
     <button id="btn-zoom-fit" title="Encuadrar todo el diagrama" class="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition">
       <i data-lucide="maximize" class="w-4 h-4 text-indigo-600 dark:text-indigo-400"></i>
     </button>
+    <div id="sep-tablet-mode" class="hidden h-5 w-px bg-slate-200 dark:bg-slate-700 mx-0.5"></div>
+    <button id="btn-tablet-mode" title="Modo Tablet: con dedos solo desplazás el lienzo, el lápiz usa las herramientas" class="hidden p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition">
+      <i data-lucide="tablet" class="w-4 h-4 text-indigo-600 dark:text-indigo-400"></i>
+    </button>
   </div>
 
   <!-- ================= PRESENTATION BOTTOM CONTROLLER ================= -->
@@ -406,6 +410,26 @@
         <div>
           <label class="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">Salida de Moore</label>
           <input type="text" id="inp-state-output" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-mono font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-800 dark:text-slate-100" placeholder="ej. 0 o 1" />
+        </div>
+      </div>
+
+      <!-- Decimal to Binary output converter helper -->
+      <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80 space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
+            <i data-lucide="binary" class="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400"></i>
+            Entrada Decimal &rarr; Binario
+          </span>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-[10px] font-medium text-slate-500 dark:text-slate-400 mb-1">Decimal</label>
+            <input type="number" id="inp-state-output-dec" min="0" class="w-full px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-mono focus:outline-none focus:ring-1 focus:ring-indigo-500 text-slate-800 dark:text-slate-100" placeholder="ej. 5" />
+          </div>
+          <div>
+            <label class="block text-[10px] font-medium text-slate-500 dark:text-slate-400 mb-1">Bits (longitud)</label>
+            <input type="number" id="inp-state-output-bits" min="1" max="32" value="4" class="w-full px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-mono text-center focus:outline-none focus:ring-1 focus:ring-indigo-500 text-slate-800 dark:text-slate-100" />
+          </div>
         </div>
       </div>
 
@@ -501,13 +525,20 @@
         </button>
       </div>
 
+      <!-- Transition Stroke Width with Slider AND Number Input -->
       <div>
-        <label class="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">Grosor de trazo</label>
-        <select id="sel-trans-width" class="w-full px-2 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-800 dark:text-slate-100">
-          <option value="1.5">Fino (1.5px)</option>
-          <option value="2.5">Normal (2.5px)</option>
-          <option value="4">Grueso (4px)</option>
-        </select>
+        <div class="flex items-center justify-between mb-1">
+          <label class="text-[11px] font-semibold text-slate-600 dark:text-slate-300">Grosor de trazo</label>
+          <span class="text-[10px] text-slate-400 font-mono">(1 - 8 px)</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <input type="range" id="rng-trans-width" min="1" max="8" step="0.5" value="2.5" class="flex-1 accent-indigo-600" />
+          <input type="number" id="inp-trans-width" min="1" max="8" step="0.5" value="2.5" class="w-16 px-1.5 py-1 text-center text-xs font-mono font-semibold rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100" />
+        </div>
+        <button id="btn-trans-width-all" type="button" class="mt-2 w-full flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700/60 active:scale-95 transition shadow-sm" title="Aplicar este grosor de trazo a todas las transiciones">
+          <i data-lucide="copy" class="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400"></i>
+          <span>Igualar a todas</span>
+        </button>
       </div>
 
       <!-- Transition Label Size with Slider AND Number Input -->
@@ -520,6 +551,10 @@
           <input type="range" id="rng-trans-labelsize" min="10" max="32" step="0.5" class="flex-1 accent-indigo-600" />
           <input type="number" id="inp-trans-labelsize" min="10" max="32" step="0.5" class="w-16 px-1.5 py-1 text-center text-xs font-mono font-semibold rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100" />
         </div>
+        <button id="btn-trans-labelsize-all" type="button" class="mt-2 w-full flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700/60 active:scale-95 transition shadow-sm" title="Aplicar este tamaño de etiqueta a todas las transiciones">
+          <i data-lucide="copy" class="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400"></i>
+          <span>Igualar a todas</span>
+        </button>
       </div>
 
       <div class="flex items-center justify-between text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer pt-1">
@@ -789,6 +824,76 @@
   </div>
 
   <!-- ================= MODALS & OVERLAYS ================= -->
+  <!-- Export Preview Modal -->
+  <div id="export-preview-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl w-full max-w-3xl p-5 space-y-4 max-h-[92vh] flex flex-col">
+      <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+            <i data-lucide="download" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h2 class="text-sm font-bold text-slate-800 dark:text-slate-100">Vista Previa de Exportación</h2>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">Verificá el encuadre y los colores antes de descargar el archivo</p>
+          </div>
+        </div>
+        <button id="export-preview-close" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Format selector buttons -->
+      <div class="flex items-center gap-2 flex-wrap">
+        <button type="button" data-exp-fmt="png-white" class="exp-fmt-btn px-3 py-1.5 rounded-xl text-xs font-semibold border transition flex items-center gap-1.5 bg-indigo-600 text-white border-indigo-600 shadow-sm">
+          <i data-lucide="image" class="w-3.5 h-3.5"></i>
+          <span>PNG (Fondo blanco)</span>
+        </button>
+        <button type="button" data-exp-fmt="png-trans" class="exp-fmt-btn px-3 py-1.5 rounded-xl text-xs font-semibold border transition flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700">
+          <i data-lucide="sparkles" class="w-3.5 h-3.5 text-sky-500"></i>
+          <span>PNG (Transparente)</span>
+        </button>
+        <button type="button" data-exp-fmt="svg" class="exp-fmt-btn px-3 py-1.5 rounded-xl text-xs font-semibold border transition flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700">
+          <i data-lucide="pen-tool" class="w-3.5 h-3.5 text-purple-500"></i>
+          <span>SVG (Vectorial)</span>
+        </button>
+        <button type="button" data-exp-fmt="pdf" class="exp-fmt-btn px-3 py-1.5 rounded-xl text-xs font-semibold border transition flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700">
+          <i data-lucide="file-text" class="w-3.5 h-3.5 text-rose-500"></i>
+          <span>PDF (Documento)</span>
+        </button>
+      </div>
+
+      <!-- Preview Canvas / Image Box -->
+      <div class="relative flex-1 min-h-[260px] max-h-[50vh] rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-950 overflow-hidden flex items-center justify-center p-4">
+        <!-- Checkerboard pattern for transparent preview -->
+        <div id="export-preview-bg" class="absolute inset-0 pointer-events-none hidden" style="background-image: radial-gradient(#94a3b8 1.5px, transparent 1.5px); background-size: 16px 16px; opacity: 0.35;"></div>
+        
+        <img id="export-preview-img" alt="Vista previa de exportación" class="max-w-full max-h-full object-contain shadow-md rounded-lg transition-transform" />
+      </div>
+
+      <!-- Meta stats & resolution info -->
+      <div class="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 px-1">
+        <div class="flex items-center gap-2.5">
+          <span id="export-preview-dims" class="font-mono font-semibold text-slate-700 dark:text-slate-200">0 × 0 px</span>
+          <span id="export-preview-fmt-badge" class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[10px] uppercase font-bold text-slate-600 dark:text-slate-300">PNG</span>
+        </div>
+        <div class="text-[11px] text-slate-400">
+          Encuadre ajustado al contenido con 40px de margen
+        </div>
+      </div>
+
+      <!-- Footer Buttons -->
+      <div class="pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-2">
+        <button id="btn-export-cancel" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700/60 transition">
+          Cancelar
+        </button>
+        <button id="btn-export-download" type="button" class="px-5 py-2 rounded-xl text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 active:scale-95 shadow-md transition flex items-center gap-2">
+          <i data-lucide="download" class="w-4 h-4"></i>
+          <span id="export-download-label">Descargar PNG</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- Search & Rename Modal -->
   <div id="search-modal" class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl w-full max-w-md p-5 space-y-4">
