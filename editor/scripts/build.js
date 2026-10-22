@@ -128,6 +128,31 @@ function minifyCss(input) {
   return output.replace(/;}/g, '}').trim();
 }
 
+/**
+ * Conservative HTML minifier: collapses whitespace between tags and before
+ * self-closing slashes. Raw text containers are protected so script code,
+ * CSS, preformatted text and textarea content stay byte-for-byte intact.
+ */
+function minifyHtml(input) {
+  const protectedBlocks = [];
+  const placeholder = index => `\u0000${index}\u0000`;
+
+  let output = input.replace(
+    /<(script|style|pre|textarea)\b[\s\S]*?<\/\1>/gi,
+    match => {
+      const index = protectedBlocks.push(match) - 1;
+      return placeholder(index);
+    }
+  );
+
+  output = output
+    .replace(/>\s+</g, '><')
+    .replace(/\s+\/>/g, '/>')
+    .trim();
+
+  return output.replace(/\u0000(\d+)\u0000/g, (_, index) => protectedBlocks[Number(index)]);
+}
+
 function buildMinified() {
   const combinedJs = sources.map(entry => entry.source).join('\n;\n');
   const transpiler = new Bun.Transpiler({ loader: 'js', minify: true, target: 'browser' });
@@ -144,7 +169,7 @@ function buildMinified() {
   output = output.replace(scriptBlock, () => `<script>\n${minifiedJs}\n</script>`);
 
   assertNoLocalReferences(output, 'Minified build');
-  return addBanner(output, 'Minified build');
+  return addBanner(minifyHtml(output), 'Minified build');
 }
 
 mkdirSync(outputDir, { recursive: true });

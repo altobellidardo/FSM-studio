@@ -41,8 +41,9 @@ bun run verify       # build + unit + e2e
 versions:
 
 - `dist/MooreStudio.html`: readable, useful for debugging.
-- `dist/MooreStudio.min.html`: minified JavaScript, comments removed and CSS
-  compressed. This is the production artifact.
+- `dist/MooreStudio.min.html`: minified JavaScript, comments removed, CSS
+  compressed and inter-tag HTML whitespace collapsed. This is the production
+  artifact.
 
 Tailwind, Lucide, jsPDF and Google Fonts still load from their CDNs, so offline
 use keeps degrading gracefully but is not fully offline yet.
