@@ -439,8 +439,8 @@ function renderTransitions() {
     path.dataset.transId = t.id;
     g.appendChild(path);
 
-    if (t.label !== undefined && String(t.label).trim() !== '') {
-      const labelStr = String(t.label);
+    const labelStr = geom.labelStr || (t.label !== undefined ? String(t.label) : '');
+    if (labelStr.trim() !== '') {
       const { pillWidth, pillHeight, fontSize } = geom;
 
       const pill = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
@@ -449,14 +449,28 @@ function renderTransitions() {
       pill.setAttribute('width', pillWidth);
       pill.setAttribute('height', pillHeight);
       pill.setAttribute('rx', Math.min(10, pillHeight * 0.28));
-      pill.setAttribute('fill', isDark() ? '#0B1120' : '#FFFFFF');
-      pill.setAttribute('fill-opacity', '0.92');
-      if (isSelected) {
-        pill.setAttribute('stroke', '#6366F1');
-        pill.setAttribute('stroke-width', '1.8');
+
+      if (geom.isPortal) {
+        pill.setAttribute('fill', isDark() ? '#1C1318' : '#FFF1F2');
+        pill.setAttribute('fill-opacity', '0.95');
+        if (isSelected) {
+          pill.setAttribute('stroke', '#6366F1');
+          pill.setAttribute('stroke-width', '2');
+        } else {
+          pill.setAttribute('stroke', t.color || '#E11D48');
+          pill.setAttribute('stroke-width', '1.2');
+          pill.setAttribute('stroke-dasharray', '3,2');
+        }
       } else {
-        pill.setAttribute('stroke', isDark() ? '#334155' : '#E2E8F0');
-        pill.setAttribute('stroke-width', '1');
+        pill.setAttribute('fill', isDark() ? '#0B1120' : '#FFFFFF');
+        pill.setAttribute('fill-opacity', '0.92');
+        if (isSelected) {
+          pill.setAttribute('stroke', '#6366F1');
+          pill.setAttribute('stroke-width', '1.8');
+        } else {
+          pill.setAttribute('stroke', isDark() ? '#334155' : '#E2E8F0');
+          pill.setAttribute('stroke-width', '1');
+        }
       }
       pill.dataset.transId = t.id;
       pill.dataset.label = '1';
@@ -467,7 +481,7 @@ function renderTransitions() {
       text.setAttribute('y', geom.labelY);
       text.setAttribute('text-anchor', 'middle');
       text.setAttribute('dominant-baseline', 'central');
-      text.setAttribute('fill', color);
+      text.setAttribute('fill', geom.isPortal ? (t.color || '#E11D48') : color);
       text.setAttribute('font-family', "'JetBrains Mono', monospace");
       text.setAttribute('font-size', fontSize);
       text.setAttribute('font-weight', '600');

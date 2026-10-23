@@ -228,7 +228,9 @@
         labelSize: clamp(entry.labelSize, 10, 32, 13.5),
         color: cleanColor(entry.color, '#1E293B'),
         strokeWidth: clamp(entry.strokeWidth, 0.5, 20, 2.5),
-        dashed: cleanBoolean(entry.dashed, false)
+        dashed: cleanBoolean(entry.dashed, false),
+        isPortal: cleanBoolean(entry.isPortal, false),
+        portalAngle: typeof entry.portalAngle === 'number' ? clamp(entry.portalAngle, -Math.PI * 2, Math.PI * 2, 0) : null
       });
     });
 

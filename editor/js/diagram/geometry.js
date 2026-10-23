@@ -204,7 +204,7 @@ function computeTransitionGeometry(t) {
     isGroup: true
   } : rawTarget;
 
-  const cacheKey = `${t.id}_${source.x}_${source.y}_${source.r}_${target.x}_${target.y}_${target.r}_${t.cxOffset}_${t.cyOffset}_${t.loopAngle}_${t.loopDist}_${t.labelDx}_${t.labelDy}_${t.labelSize}`;
+  const cacheKey = `${t.id}_${source.x}_${source.y}_${source.r}_${target.x}_${target.y}_${target.r}_${t.cxOffset}_${t.cyOffset}_${t.loopAngle}_${t.loopDist}_${t.labelDx}_${t.labelDy}_${t.labelSize}_${t.isPortal}_${t.portalAngle}`;
   if (geometryCache.has(cacheKey)) {
     return geometryCache.get(cacheKey);
   }
@@ -214,6 +214,46 @@ function computeTransitionGeometry(t) {
   const charW = fontSize * 0.66;
   const pillWidth = Math.max(fontSize * 1.75, labelStr.length * charW + fontSize * 1.05);
   const pillHeight = Math.max(20, fontSize * 1.65);
+
+  if (t.isPortal && source.id !== target.id) {
+    const angle = typeof t.portalAngle === 'number'
+      ? t.portalAngle
+      : (typeof t.loopAngle === 'number' && t.loopAngle !== 0 ? t.loopAngle : Math.PI / 2);
+    const r = source.r || 32;
+    const stubLen = 32;
+
+    const sx = source.x + r * Math.cos(angle);
+    const sy = source.y + r * Math.sin(angle);
+    const ex = sx + stubLen * Math.cos(angle);
+    const ey = sy + stubLen * Math.sin(angle);
+
+    const targetName = (target && (target.name || target.id)) || 'ERROR';
+    const rawLabel = t.label !== undefined ? String(t.label) : '';
+    const portalLabel = rawLabel ? `${rawLabel} ➜ ${targetName}` : `➜ ${targetName}`;
+
+    const portalCharW = fontSize * 0.64;
+    const portalPillWidth = Math.max(fontSize * 2.2, portalLabel.length * portalCharW + fontSize * 1.2);
+    const portalPillHeight = Math.max(20, fontSize * 1.65);
+
+    const labelX = ex + (portalPillWidth / 2 + 6) * Math.cos(angle) + (t.labelDx || 0);
+    const labelY = ey + (portalPillHeight / 2 + 6) * Math.sin(angle) + (t.labelDy || 0);
+
+    const pathData = `M ${sx} ${sy} L ${ex} ${ey}`;
+
+    const geom = {
+      sx, sy, ex, ey,
+      handleX: ex,
+      handleY: ey,
+      labelX, labelY,
+      pillWidth: portalPillWidth,
+      pillHeight: portalPillHeight,
+      fontSize,
+      labelStr: portalLabel,
+      pathData, isLoop: false, isPortal: true
+    };
+    geometryCache.set(cacheKey, geom);
+    return geom;
+  }
 
   if (source.id === target.id) {
     const theta = typeof t.loopAngle === 'number' ? t.loopAngle : -Math.PI / 2;

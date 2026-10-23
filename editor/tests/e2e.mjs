@@ -832,6 +832,31 @@ try {
   passed++;
   console.log('✓ tools dropdown menu aggregates tools (buscar a minimizar) and toggles cleanly');
 
+  // Test Portal Connector (Stub) Toggle on Transition
+  const portalTest = await cdp.evaluate(`(() => {
+    const tr = window.MooreFeatures.getAppState().transitions.find(t => t.from !== t.to);
+    if (!tr) return null;
+    window.__MooreTest.selectTransition(tr.id);
+    const chk = document.getElementById('chk-trans-portal');
+    const wasChecked = chk.checked;
+    chk.click();
+    const nowChecked = chk.checked;
+    const isPortalInState = !!tr.isPortal;
+    // Toggle back
+    chk.click();
+    return {
+      hasCheckbox: !!chk,
+      wasChecked,
+      nowChecked,
+      isPortalInState
+    };
+  })()`);
+  assert(portalTest && portalTest.hasCheckbox, 'chk-trans-portal checkbox missing');
+  assert(portalTest.nowChecked && portalTest.isPortalInState, 'portal mode was not set on transition');
+
+  passed++;
+  console.log('✓ portal connector toggle updates transition to off-page stub tag');
+
   passed++;
   console.log('✓ moore minimizer modal opens, computes partition trace, and closes cleanly');
 

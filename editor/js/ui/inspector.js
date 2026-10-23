@@ -248,6 +248,14 @@ function syncInspectorUI() {
         dashedBox.checked = mixedDashed ? false : dashedValues[0];
       }
 
+      const portalValues = selectedTransList.map(t => !!t.isPortal);
+      const mixedPortal = uniqueCount(portalValues) > 1;
+      const portalBox = document.getElementById('batch-trans-portal');
+      if (portalBox) {
+        portalBox.indeterminate = mixedPortal;
+        portalBox.checked = mixedPortal ? false : portalValues[0];
+      }
+
       const colors = selectedTransList.map(t => t.color || '#1E293B');
       cpSet('batch-col-trans', colors[0]);
     }
@@ -317,6 +325,8 @@ function syncInspectorUI() {
     document.getElementById('inp-trans-labelsize').value = curLabelSize;
 
     document.getElementById('chk-trans-dashed').checked = !!tr.dashed;
+    const chkPortal = document.getElementById('chk-trans-portal');
+    if (chkPortal) chkPortal.checked = !!tr.isPortal;
     cpSet('col-trans-color', tr.color || '#1E293B');
     return;
   }
@@ -637,6 +647,19 @@ function initInspectorListeners() {
     });
   }
 
+  const chkTransPortal = document.getElementById('chk-trans-portal');
+  if (chkTransPortal) {
+    chkTransPortal.addEventListener('change', e => {
+      const tr = appState.transitions.find(t => t.id === appState.selectedTransId);
+      if (tr) {
+        tr.isPortal = e.target.checked;
+        if (typeof geometryCache !== 'undefined' && geometryCache.clear) geometryCache.clear();
+        pushHistoryStep('Alternar conector portal');
+        scheduleRender();
+      }
+    });
+  }
+
   const inpAnnTitle = document.getElementById('inp-ann-title');
   if (inpAnnTitle) {
     inpAnnTitle.addEventListener('input', e => {
@@ -806,6 +829,20 @@ function initInspectorListeners() {
       batchTransDashed.indeterminate = false;
       batchTransDashed.title = '';
       pushHistoryStep(batchTransDashed.checked ? 'Línea punteada en lote' : 'Línea sólida en lote');
+      scheduleRender();
+    });
+  }
+
+  const batchTransPortal = document.getElementById('batch-trans-portal');
+  if (batchTransPortal) {
+    batchTransPortal.addEventListener('change', () => {
+      const selected = selectedTransitions();
+      if (!selected.length) return;
+      selected.forEach(t => { t.isPortal = batchTransPortal.checked; });
+      batchTransPortal.indeterminate = false;
+      batchTransPortal.title = '';
+      if (typeof geometryCache !== 'undefined' && geometryCache.clear) geometryCache.clear();
+      pushHistoryStep(batchTransPortal.checked ? 'Conector portal en lote' : 'Flecha normal en lote');
       scheduleRender();
     });
   }

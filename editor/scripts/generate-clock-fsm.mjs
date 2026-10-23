@@ -34,6 +34,7 @@ function addState({ id, name, output, x, y, isInitial = false, isFinal = false, 
 function addTransition(from, to, label, options = {}) {
   const isLoop = from === to;
   const isError = to === 's_error';
+  const isPortal = options.isPortal !== undefined ? options.isPortal : isError;
   const isDashed = options.dashed !== undefined ? options.dashed : (isLoop || isError);
   const defaultColor = isError ? '#EF4444' : (isLoop ? '#94A3B8' : '#334155');
   
@@ -42,12 +43,14 @@ function addTransition(from, to, label, options = {}) {
     from,
     to,
     label: Array.isArray(label) ? label.join(', ') : String(label),
-    labelDx: options.labelDx !== undefined ? options.labelDx : (isLoop ? 0 : 0),
+    labelDx: options.labelDx !== undefined ? options.labelDx : 0,
     labelDy: options.labelDy !== undefined ? options.labelDy : (isLoop ? 0 : -10),
     labelSize: options.labelSize || (isLoop ? 11 : 12),
     color: options.color || defaultColor,
     strokeWidth: options.strokeWidth || (isError ? 1.6 : (isLoop ? 1.5 : 2.2)),
     dashed: isDashed,
+    isPortal,
+    portalAngle: options.portalAngle !== undefined ? options.portalAngle : (isError ? Math.PI / 2 : null),
     loopAngle: options.loopAngle !== undefined ? options.loopAngle : -Math.PI / 2,
     loopDist: options.loopDist || 95,
     cxOffset: options.cxOffset || 0,
