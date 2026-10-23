@@ -819,6 +819,19 @@ try {
   const minModalClosed = await cdp.evaluate(`document.getElementById('minimizer-modal').classList.contains('hidden')`);
   assert(minModalClosed, 'minimizer modal did not close when clicking close button');
 
+  // Test Tools Menu Dropdown (Buscar hasta Minimizar)
+  await cdp.evaluate(`document.getElementById('btn-tools-menu').click()`);
+  const toolsMenuOpen = await cdp.evaluate(`!document.getElementById('tools-dropdown').classList.contains('hidden')`);
+  assert(toolsMenuOpen, 'tools dropdown did not open on btn-tools-menu click');
+
+  // Document click outside closes it
+  await cdp.evaluate(`document.body.click()`);
+  const toolsMenuClosed = await cdp.evaluate(`document.getElementById('tools-dropdown').classList.contains('hidden')`);
+  assert(toolsMenuClosed, 'tools dropdown did not close on outside click');
+
+  passed++;
+  console.log('✓ tools dropdown menu aggregates tools (buscar a minimizar) and toggles cleanly');
+
   passed++;
   console.log('✓ moore minimizer modal opens, computes partition trace, and closes cleanly');
 

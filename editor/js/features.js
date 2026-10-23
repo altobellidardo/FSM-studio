@@ -812,6 +812,22 @@
   /* ------------------------------------------------------------------ */
 
   function bindButtons() {
+    const btnToolsMenu = $('btn-tools-menu');
+    const toolsDropdown = $('tools-dropdown');
+    if (btnToolsMenu && toolsDropdown) {
+      btnToolsMenu.addEventListener('click', (e) => {
+        e.stopPropagation();
+        toolsDropdown.classList.toggle('hidden');
+      });
+      const closeToolsDropdown = () => toolsDropdown.classList.add('hidden');
+      document.addEventListener('click', (e) => {
+        if (!btnToolsMenu.contains(e.target) && !toolsDropdown.contains(e.target)) closeToolsDropdown();
+      });
+      toolsDropdown.querySelectorAll('button').forEach(btn => {
+        btn.addEventListener('click', () => closeToolsDropdown());
+      });
+    }
+
     const validatorButton = $('btn-open-validator');
     if (validatorButton) validatorButton.addEventListener('click', openValidator);
 
