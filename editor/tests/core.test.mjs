@@ -15,6 +15,7 @@ const { APP_VERSION, SCHEMA_VERSION } = require('../js/core/schema.js');
 const { serializeProject, serializeProjectText } = require('../js/core/serialize.js');
 const { validateMoore } = require('../js/core/validator.js');
 const { simulateMoore, tokenizeWord } = require('../js/core/simulator.js');
+const { minimizeMoore } = require('../js/core/minimizer.js');
 
 function project(overrides = {}) {
   return {
@@ -367,5 +368,89 @@ describe('Moore simulator', () => {
     }), 'go, stop');
     expect(report.ok).toBe(true);
     expect(report.outputs).toEqual(['A', 'B', 'A']);
+  });
+});
+
+describe('Moore minimizer', () => {
+  test('rejects empty machines or missing initial state', () => {
+    expect(minimizeMoore({ states: [] }).success).toBe(false);
+    expect(minimizeMoore({ states: [{ id: 'q0', isInitial: false }] }).success).toBe(false);
+  });
+
+  test('rejects non-deterministic machines', () => {
+    const res = minimizeMoore(project({
+      states: [
+        { id: 'q0', output: '0', isInitial: true },
+        { id: 'q1', output: '1' },
+        { id: 'q2', output: '0' }
+      ],
+      transitions: [
+        { id: 't0', from: 'q0', to: 'q1', label: '0' },
+        { id: 't1', from: 'q0', to: 'q2', label: '0' }
+      ]
+    }));
+    expect(res.success).toBe(false);
+    expect(res.error).toBe('non-deterministic');
+  });
+
+  test('discards unreachable states from initial state', () => {
+    const res = minimizeMoore(project({
+      states: [
+        { id: 'q0', name: 'q0', output: '0', isInitial: true },
+        { id: 'q1', name: 'q1', output: '1' },
+        { id: 'qUnreach', name: 'qUnreach', output: '0' }
+      ],
+      transitions: [
+        { id: 't0', from: 'q0', to: 'q1', label: '1' },
+        { id: 't1', from: 'q1', to: 'q0', label: '0' },
+        { id: 't2', from: 'qUnreach', to: 'q0', label: '1' }
+      ]
+    }));
+
+    expect(res.success).toBe(true);
+    expect(res.stats.unreachableCount).toBe(1);
+    expect(res.unreachableStates.map(s => s.id)).toEqual(['qUnreach']);
+    expect(res.stats.minimizedCount).toBe(2);
+  });
+
+  test('reduces 4-state redundant machine to 2 equivalent states', () => {
+    // q0 (out 0) -> [0: q1, 1: q2]
+    // q1 (out 0) -> [0: q1, 1: q3]
+    // q2 (out 1) -> [0: q1, 1: q2]
+    // q3 (out 1) -> [0: q1, 1: q3]
+    // Here q0 ~ q1 and q2 ~ q3.
+    const res = minimizeMoore(project({
+      states: [
+        { id: 'q0', name: 'q0', output: '0', isInitial: true },
+        { id: 'q1', name: 'q1', output: '0' },
+        { id: 'q2', name: 'q2', output: '1' },
+        { id: 'q3', name: 'q3', output: '1' }
+      ],
+      transitions: [
+        { id: 't0_0', from: 'q0', to: 'q1', label: '0' },
+        { id: 't0_1', from: 'q0', to: 'q2', label: '1' },
+        { id: 't1_0', from: 'q1', to: 'q1', label: '0' },
+        { id: 't1_1', from: 'q1', to: 'q3', label: '1' },
+        { id: 't2_0', from: 'q2', to: 'q1', label: '0' },
+        { id: 't2_1', from: 'q2', to: 'q2', label: '1' },
+        { id: 't3_0', from: 'q3', to: 'q1', label: '0' },
+        { id: 't3_1', from: 'q3', to: 'q3', label: '1' }
+      ]
+    }));
+
+    expect(res.success).toBe(true);
+    expect(res.stats.originalCount).toBe(4);
+    expect(res.stats.minimizedCount).toBe(2);
+    expect(res.stats.reducedCount).toBe(2);
+    expect(res.partitionTrace.length).toBeGreaterThanOrEqual(2);
+    expect(res.quotientMachine.states.length).toBe(2);
+    expect(res.quotientMachine.transitions.length).toBe(4); // 2 inputs x 2 states
+  });
+
+  test('recognizes an already minimal machine', () => {
+    const res = minimizeMoore(project());
+    expect(res.success).toBe(true);
+    expect(res.stats.isAlreadyMinimal).toBe(true);
+    expect(res.stats.reducedCount).toBe(0);
   });
 });

@@ -126,6 +126,7 @@
       if (key === 'escape') {
         if (!$('simulator-modal').classList.contains('hidden')) closeSimulator();
         else if (!$('validator-modal').classList.contains('hidden')) closeValidator();
+        else if (!$('minimizer-modal').classList.contains('hidden')) closeMinimizer();
       }
     }, true);
   }
@@ -406,6 +407,218 @@
   }
 
   /* ------------------------------------------------------------------ */
+  /* Minimizer                                                          */
+  /* ------------------------------------------------------------------ */
+
+  let lastMinimization = null;
+
+  function closeMinimizer() {
+    hideModal($('minimizer-modal'));
+  }
+
+  function openMinimizer() {
+    const report = core.minimizeMoore ? core.minimizeMoore(appState) : { success: false, message: 'Módulo de minimización no disponible.' };
+    lastMinimization = report;
+    renderMinimizer(report);
+    showModal($('minimizer-modal'));
+    return report;
+  }
+
+  function renderMinimizer(report) {
+    const body = $('minimizer-body');
+    const btnApplyNew = $('minimizer-apply-new');
+    const btnApplyCurr = $('minimizer-apply-current');
+    if (!body) return;
+    body.innerHTML = '';
+
+    if (!report || !report.success) {
+      if (btnApplyNew) btnApplyNew.disabled = true;
+      if (btnApplyCurr) btnApplyCurr.disabled = true;
+
+      const card = document.createElement('div');
+      card.className = 'rounded-xl border border-rose-200 dark:border-rose-900/50 bg-rose-50/70 dark:bg-rose-950/30 p-3.5 space-y-1';
+      card.innerHTML = `
+        <div class="flex items-center gap-2 text-rose-700 dark:text-rose-300 font-bold text-xs">
+          <i data-lucide="alert-triangle" class="w-4 h-4 shrink-0"></i>
+          <span>No se pudo minimizar el autómata</span>
+        </div>
+        <p class="text-[11px] text-rose-600 dark:text-rose-400 leading-relaxed">${escapeHtml(report?.message || 'Error desconocido')}</p>
+      `;
+      body.appendChild(card);
+      if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons();
+      return;
+    }
+
+    if (btnApplyNew) btnApplyNew.disabled = false;
+    if (btnApplyCurr) btnApplyCurr.disabled = false;
+
+    const stats = report.stats || {};
+
+    // Header stat cards
+    const statsGrid = document.createElement('div');
+    statsGrid.className = 'grid grid-cols-2 sm:grid-cols-4 gap-2';
+
+    const makeStat = (val, label, highlight = false) => `
+      <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 p-2.5 text-center">
+        <div class="text-base font-bold font-mono ${highlight ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-800 dark:text-slate-100'}">${escapeHtml(val)}</div>
+        <div class="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">${escapeHtml(label)}</div>
+      </div>
+    `;
+
+    const reductionPct = stats.originalCount > 0
+      ? Math.round((stats.reducedCount / stats.originalCount) * 100)
+      : 0;
+
+    statsGrid.innerHTML = `
+      ${makeStat(stats.originalCount, 'Estados iniciales')}
+      ${makeStat(stats.minimizedCount, 'Estados mínimos', true)}
+      ${makeStat(`${stats.reducedCount} (-${reductionPct}%)`, 'Reducción')}
+      ${makeStat(`{${(report.alphabet || []).join(', ')}}`, 'Alfabeto Σ')}
+    `;
+    body.appendChild(statsGrid);
+
+    // Unreachable states alert
+    if (report.unreachableStates && report.unreachableStates.length > 0) {
+      const unreachCard = document.createElement('div');
+      unreachCard.className = 'rounded-xl border border-amber-200 dark:border-amber-900/50 bg-amber-50/70 dark:bg-amber-950/30 p-3 space-y-1 text-xs';
+      const names = report.unreachableStates.map(s => s.name).join(', ');
+      unreachCard.innerHTML = `
+        <div class="flex items-center gap-1.5 text-amber-800 dark:text-amber-200 font-semibold text-[11px]">
+          <i data-lucide="info" class="w-3.5 h-3.5 shrink-0"></i>
+          <span>Estados inalcanzables descartados (${report.unreachableStates.length})</span>
+        </div>
+        <p class="text-[10px] text-amber-700 dark:text-amber-300">Los estados <strong>${escapeHtml(names)}</strong> no son accesibles desde el estado inicial y fueron eliminados del autómata cociente.</p>
+      `;
+      body.appendChild(unreachCard);
+    }
+
+    // Status banner if already minimal
+    if (stats.isAlreadyMinimal) {
+      const minBanner = document.createElement('div');
+      minBanner.className = 'rounded-xl border border-emerald-200 dark:border-emerald-900/50 bg-emerald-50/70 dark:bg-emerald-950/30 p-3 text-xs text-emerald-800 dark:text-emerald-200 flex items-center gap-2';
+      minBanner.innerHTML = `
+        <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0"></i>
+        <span class="text-[11px] font-semibold">El autómata ya se encuentra en su forma mínima canónica (no contiene estados redundantes).</span>
+      `;
+      body.appendChild(minBanner);
+    }
+
+    // Partition Refinement Steps (P0, P1, ..., Pk)
+    const traceSection = document.createElement('div');
+    traceSection.className = 'space-y-2';
+
+    const traceTitle = document.createElement('div');
+    traceTitle.className = 'text-[11px] font-bold uppercase tracking-wider text-slate-400';
+    traceTitle.textContent = 'Proceso de Partición de Moore (Paso a Paso)';
+    traceSection.appendChild(traceTitle);
+
+    (report.partitionTrace || []).forEach(step => {
+      const stepBox = document.createElement('div');
+      stepBox.className = 'rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 space-y-2';
+
+      const stepHeader = document.createElement('div');
+      stepHeader.className = 'flex items-center justify-between';
+      stepHeader.innerHTML = `
+        <div class="flex items-center gap-2">
+          <span class="px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 font-mono font-bold text-xs">${escapeHtml(step.name)}</span>
+          <span class="text-xs text-slate-500 dark:text-slate-400">${escapeHtml(step.note)}</span>
+        </div>
+        <span class="text-[10px] font-bold text-slate-400 font-mono">${step.blocks.length} bloque${step.blocks.length === 1 ? '' : 's'}</span>
+      `;
+      stepBox.appendChild(stepHeader);
+
+      const blocksWrap = document.createElement('div');
+      blocksWrap.className = 'flex flex-wrap gap-2 pt-1';
+
+      step.blocks.forEach(b => {
+        const pill = document.createElement('div');
+        pill.className = 'flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-mono';
+        const statesStr = (b.states || []).join(', ');
+        pill.innerHTML = `
+          <span class="font-bold text-indigo-600 dark:text-indigo-400">${escapeHtml(b.id)}:</span>
+          <span class="text-slate-800 dark:text-slate-100">{${escapeHtml(statesStr)}}</span>
+          <span class="text-[10px] text-slate-400 pl-1 border-l border-slate-300 dark:border-slate-600">λ=${escapeHtml(b.output)}</span>
+        `;
+        blocksWrap.appendChild(pill);
+      });
+      stepBox.appendChild(blocksWrap);
+      traceSection.appendChild(stepBox);
+    });
+
+    body.appendChild(traceSection);
+
+    // Equivalent classes summary
+    const equivSection = document.createElement('div');
+    equivSection.className = 'space-y-1.5 pt-1';
+    const equivTitle = document.createElement('div');
+    equivTitle.className = 'text-[11px] font-bold uppercase tracking-wider text-slate-400';
+    equivTitle.textContent = 'Clases de Equivalencia Finales';
+    equivSection.appendChild(equivTitle);
+
+    const equivList = document.createElement('div');
+    equivList.className = 'space-y-1';
+    (report.equivalentClasses || []).forEach(cls => {
+      const row = document.createElement('div');
+      row.className = 'flex items-center justify-between px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 text-xs';
+      const isMerged = cls.stateLabels.length > 1;
+      row.innerHTML = `
+        <div class="flex items-center gap-2">
+          <span class="font-mono font-bold text-indigo-600 dark:text-indigo-400">${escapeHtml(cls.blockId)}</span>
+          <span class="font-mono text-slate-700 dark:text-slate-200">{${escapeHtml(cls.stateLabels.join(', '))}}</span>
+          ${cls.isInitial ? '<span class="px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 font-bold text-[9px]">INICIAL</span>' : ''}
+          ${isMerged ? '<span class="px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 font-semibold text-[9px]">FUSIONADOS</span>' : ''}
+        </div>
+        <div class="font-mono text-[11px] text-slate-400">Salida λ = ${escapeHtml(cls.output)}</div>
+      `;
+      equivList.appendChild(row);
+    });
+    equivSection.appendChild(equivList);
+    body.appendChild(equivSection);
+
+    if (window.lucide && typeof window.lucide.createIcons === 'function') {
+      window.lucide.createIcons();
+    }
+  }
+
+  function applyMinimizedAsNewDraft() {
+    if (!lastMinimization || !lastMinimization.success) return;
+    const cur = currentDraft();
+    const curName = (cur && cur.name) ? cur.name : 'Diagrama';
+    const newName = `${curName} (Minimizado)`;
+    const qm = lastMinimization.quotientMachine;
+
+    if (typeof createDraft === 'function') {
+      createDraft(newName, qm.states, qm.transitions, [], []);
+      closeMinimizer();
+      toast(`Nuevo borrador creado: "${newName}"`);
+    }
+  }
+
+  function applyMinimizedToCurrentCanvas() {
+    if (!lastMinimization || !lastMinimization.success) return;
+    const qm = lastMinimization.quotientMachine;
+
+    if (typeof beginHistoryTransaction === 'function') {
+      beginHistoryTransaction('Minimizar autómata de Moore');
+    }
+    appState.states = qm.states;
+    appState.transitions = qm.transitions;
+    appState.annotations = [];
+    if (typeof rebuildStateMap === 'function') rebuildStateMap();
+    if (typeof geometryCache !== 'undefined' && geometryCache.clear) geometryCache.clear();
+    if (typeof clearSelection === 'function') clearSelection();
+    if (typeof commitHistoryTransaction === 'function') {
+      commitHistoryTransaction('Minimizar autómata de Moore');
+    }
+    if (typeof renderAll === 'function') renderAll();
+    if (typeof fitDiagramToScreen === 'function') fitDiagramToScreen();
+    if (typeof autoSaveToStorage === 'function') autoSaveToStorage();
+
+    closeMinimizer();
+    toast('Autómata minimizado aplicado al lienzo');
+  }
+
+  /* ------------------------------------------------------------------ */
   /* Import + drag & drop                                               */
   /* ------------------------------------------------------------------ */
 
@@ -605,6 +818,9 @@
     const simulatorButton = $('btn-open-simulator');
     if (simulatorButton) simulatorButton.addEventListener('click', openSimulator);
 
+    const minimizerButton = $('btn-open-minimizer');
+    if (minimizerButton) minimizerButton.addEventListener('click', openMinimizer);
+
     if ($('validator-close')) $('validator-close').addEventListener('click', closeValidator);
     if ($('validator-done')) $('validator-done').addEventListener('click', closeValidator);
     if ($('validator-rerun')) $('validator-rerun').addEventListener('click', openValidator);
@@ -622,6 +838,11 @@
     }
     if ($('sim-highlight')) $('sim-highlight').addEventListener('click', toggleSimHighlight);
 
+    if ($('minimizer-close')) $('minimizer-close').addEventListener('click', closeMinimizer);
+    if ($('minimizer-done')) $('minimizer-done').addEventListener('click', closeMinimizer);
+    if ($('minimizer-apply-new')) $('minimizer-apply-new').addEventListener('click', applyMinimizedAsNewDraft);
+    if ($('minimizer-apply-current')) $('minimizer-apply-current').addEventListener('click', applyMinimizedToCurrentCanvas);
+
     const validatorModal = $('validator-modal');
     if (validatorModal) {
       validatorModal.addEventListener('click', event => {
@@ -632,6 +853,12 @@
     if (simulatorModal) {
       simulatorModal.addEventListener('click', event => {
         if (event.target === simulatorModal) closeSimulator();
+      });
+    }
+    const minimizerModal = $('minimizer-modal');
+    if (minimizerModal) {
+      minimizerModal.addEventListener('click', event => {
+        if (event.target === minimizerModal) closeMinimizer();
       });
     }
   }
@@ -660,6 +887,11 @@
     closeValidator,
     openSimulator,
     closeSimulator,
+    openMinimizer,
+    closeMinimizer,
+    applyMinimizedAsNewDraft,
+    applyMinimizedToCurrentCanvas,
+    getLastMinimization: () => lastMinimization,
     runSimulation,
     toggleSimHighlight,
     clearSimHighlight,
@@ -696,7 +928,10 @@
       openExportPreview,
       closeExportPreview,
       buildExportSvgClone,
-      calculateDiagramBounds
+      calculateDiagramBounds,
+      openMinimizer,
+      closeMinimizer,
+      getLastMinimization: () => lastMinimization
     };
   }
 })();

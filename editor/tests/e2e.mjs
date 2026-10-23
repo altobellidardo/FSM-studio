@@ -794,6 +794,34 @@ try {
   passed++;
   console.log('✓ export preview modal, centering offset fix, and format options');
 
+  // Test Moore state machine minimization modal & trace rendering
+  await cdp.evaluate(`document.getElementById('btn-open-minimizer').click()`);
+  const minModalState = await cdp.evaluate(`(() => {
+    const modal = document.getElementById('minimizer-modal');
+    const body = document.getElementById('minimizer-body');
+    const report = window.MooreFeatures.getLastMinimization();
+    return {
+      open: !modal.classList.contains('hidden'),
+      hasContent: body && body.children.length > 0,
+      reportSuccess: report ? report.success : false,
+      hasStats: body ? body.textContent.includes('Estados iniciales') : false,
+      hasPartitionTrace: body ? body.textContent.includes('Proceso de Partición de Moore') : false
+    };
+  })()`);
+  assert(minModalState.open, 'minimizer modal did not open on toolbar button click');
+  assert(minModalState.hasContent, 'minimizer modal body is empty');
+  assert(minModalState.reportSuccess, 'minimizer did not report success for default template');
+  assert(minModalState.hasStats, 'minimizer modal does not show stats grid');
+  assert(minModalState.hasPartitionTrace, 'minimizer modal does not show partition trace');
+
+  // Test closing minimizer modal
+  await cdp.evaluate(`document.getElementById('minimizer-close').click()`);
+  const minModalClosed = await cdp.evaluate(`document.getElementById('minimizer-modal').classList.contains('hidden')`);
+  assert(minModalClosed, 'minimizer modal did not close when clicking close button');
+
+  passed++;
+  console.log('✓ moore minimizer modal opens, computes partition trace, and closes cleanly');
+
   console.log(`\nE2E passed: ${passed} checks`);
   if (cdp.exceptions.length) {
     console.warn(`Runtime exceptions observed (non-fatal): ${cdp.exceptions.length}`);

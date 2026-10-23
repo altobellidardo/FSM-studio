@@ -25,6 +25,7 @@ const scriptOrder = [
   'js/core/serialize.js',
   'js/core/validator.js',
   'js/core/simulator.js',
+  'js/core/minimizer.js',
   'js/state/model.js',
   'js/state/storage.js',
   'js/state/history.js',
