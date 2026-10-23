@@ -204,7 +204,7 @@ function computeTransitionGeometry(t) {
     isGroup: true
   } : rawTarget;
 
-  const cacheKey = `${t.id}_${source.x}_${source.y}_${source.r}_${target.x}_${target.y}_${target.r}_${t.cxOffset}_${t.cyOffset}_${t.loopAngle}_${t.loopDist}_${t.labelDx}_${t.labelDy}_${t.labelSize}_${t.isPortal}_${t.portalAngle}`;
+  const cacheKey = `${t.id}_${source.x}_${source.y}_${source.r}_${target.x}_${target.y}_${target.r}_${t.cxOffset}_${t.cyOffset}_${t.loopAngle}_${t.loopDist}_${t.labelDx}_${t.labelDy}_${t.labelSize}_${t.isPortal}_${t.portalAngle}_${t.portalDist}`;
   if (geometryCache.has(cacheKey)) {
     return geometryCache.get(cacheKey);
   }
@@ -220,7 +220,7 @@ function computeTransitionGeometry(t) {
       ? t.portalAngle
       : (typeof t.loopAngle === 'number' && t.loopAngle !== 0 ? t.loopAngle : Math.PI / 2);
     const r = source.r || 32;
-    const stubLen = 32;
+    const stubLen = typeof t.portalDist === 'number' ? t.portalDist : 32;
 
     const sx = source.x + r * Math.cos(angle);
     const sy = source.y + r * Math.sin(angle);

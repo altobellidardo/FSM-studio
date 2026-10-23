@@ -230,7 +230,8 @@
         strokeWidth: clamp(entry.strokeWidth, 0.5, 20, 2.5),
         dashed: cleanBoolean(entry.dashed, false),
         isPortal: cleanBoolean(entry.isPortal, false),
-        portalAngle: typeof entry.portalAngle === 'number' ? clamp(entry.portalAngle, -Math.PI * 2, Math.PI * 2, 0) : null
+        portalAngle: typeof entry.portalAngle === 'number' ? clamp(entry.portalAngle, -Math.PI * 2, Math.PI * 2, 0) : null,
+        portalDist: typeof entry.portalDist === 'number' ? clamp(entry.portalDist, 10, 500, 32) : null
       });
     });
 

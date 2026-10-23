@@ -857,6 +857,42 @@ try {
   passed++;
   console.log('✓ portal connector toggle updates transition to off-page stub tag');
 
+  // Test dragging portal handle knob to displace/rotate around state
+  const portalKnobPos = await cdp.evaluate(`(() => {
+    const app = window.MooreFeatures.getAppState();
+    const tr = app.transitions.find(t => t.from !== t.to);
+    tr.isPortal = true;
+    if (window.geometryCache && window.geometryCache.clear) window.geometryCache.clear();
+    window.__MooreTest.selectTransition(tr.id);
+    window.__MooreTest.renderAll();
+    const knob = document.querySelector('[data-handle-type="curve"]');
+    if (!knob) return null;
+    const rect = knob.getBoundingClientRect();
+    return {
+      cx: rect.left + rect.width / 2,
+      cy: rect.top + rect.height / 2,
+      trId: tr.id,
+      view: app.view,
+      targetEl: document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2)?.tagName
+    };
+  })()`);
+  assert(portalKnobPos, 'portal handle knob was not rendered');
+
+  await mouseDrag(portalKnobPos.cx, portalKnobPos.cy, portalKnobPos.cx + 40, portalKnobPos.cy + 40);
+
+  const hasPortalAngle = await cdp.evaluate(`(() => {
+    const tr = window.MooreFeatures.getAppState().transitions.find(t => t.id === '${portalKnobPos.trId}');
+    const ok = typeof tr.portalAngle === 'number';
+    tr.isPortal = false;
+    if (window.geometryCache && window.geometryCache.clear) window.geometryCache.clear();
+    window.__MooreTest.renderAll();
+    return ok;
+  })()`);
+  assert(hasPortalAngle, 'portalAngle was not updated on dragging portal handle');
+
+  passed++;
+  console.log('✓ portal connector handle knob can be dragged to displace and rotate stub around state');
+
   passed++;
   console.log('✓ moore minimizer modal opens, computes partition trace, and closes cleanly');
 

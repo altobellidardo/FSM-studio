@@ -947,7 +947,9 @@
       calculateDiagramBounds,
       openMinimizer,
       closeMinimizer,
-      getLastMinimization: () => lastMinimization
+      getLastMinimization: () => lastMinimization,
+      renderAll,
+      updateViewportTransform
     };
   }
 })();

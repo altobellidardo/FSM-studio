@@ -553,7 +553,12 @@ function onPointerMove(e) {
     const target = stateMap.get(tr.to);
     if (!source || !target) return;
 
-    if (source.id === target.id) {
+    if (tr.isPortal && source.id !== target.id) {
+      const dx = worldPt.x - source.x;
+      const dy = worldPt.y - source.y;
+      tr.portalAngle = Math.atan2(dy, dx);
+      tr.portalDist = Math.round(Math.min(220, Math.max(18, Math.hypot(dx, dy) - (source.r || 32))));
+    } else if (source.id === target.id) {
       const dx = worldPt.x - source.x;
       const dy = worldPt.y - source.y;
       tr.loopAngle = Math.atan2(dy, dx);
