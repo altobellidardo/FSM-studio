@@ -392,16 +392,23 @@
   </div>
 
   <!-- ================= PRESENTATION BOTTOM CONTROLLER ================= -->
-  <div id="presentation-bar" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 items-center gap-3 bg-slate-900/90 text-white backdrop-blur-md px-5 py-2.5 rounded-2xl shadow-2xl border border-slate-700">
+  <div id="presentation-bar" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 items-center gap-2 bg-slate-900/90 text-white backdrop-blur-md px-4 py-2.5 rounded-2xl shadow-2xl border border-slate-700">
     <button id="btn-pres-prev" title="Vista anterior (←)" class="p-2 rounded-xl hover:bg-slate-800 active:scale-95 transition">
       <i data-lucide="chevron-left" class="w-5 h-5"></i>
     </button>
-    <div class="flex items-center gap-2">
-      <select id="pres-views-select" class="bg-slate-800 text-white text-xs font-medium rounded-lg px-2.5 py-1.5 border border-slate-700 focus:outline-none focus:ring-1 focus:ring-indigo-500">
+    <span id="pres-counter" title="Vista actual / total" class="min-w-[46px] text-center text-[11px] font-semibold tabular-nums text-slate-400">— / —</span>
+    <div class="flex items-center gap-1.5">
+      <select id="pres-views-select" title="Ir a una vista" class="bg-slate-800 text-white text-xs font-medium rounded-lg px-2.5 py-1.5 border border-slate-700 focus:outline-none focus:ring-1 focus:ring-indigo-500">
         <option value="">Vista general</option>
       </select>
       <button id="btn-pres-save-view" title="Guardar vista actual de cámara" class="p-1.5 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white transition">
         <i data-lucide="bookmark-plus" class="w-4 h-4"></i>
+      </button>
+      <button id="btn-pres-manage" title="Gestionar vistas: renombrar, reordenar, eliminar" class="p-1.5 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white transition">
+        <i data-lucide="list" class="w-4 h-4"></i>
+      </button>
+      <button id="btn-pres-delete" title="Eliminar la vista actual (D)" class="p-1.5 rounded-lg hover:bg-rose-950/60 text-slate-400 hover:text-rose-400 transition">
+        <i data-lucide="trash-2" class="w-4 h-4"></i>
       </button>
     </div>
     <button id="btn-pres-next" title="Vista siguiente (→ o Espacio)" class="p-2 rounded-xl hover:bg-slate-800 active:scale-95 transition">
@@ -411,11 +418,16 @@
     <button id="btn-pres-fit" title="Encuadrar diagrama" class="p-2 rounded-xl hover:bg-slate-800 text-slate-300 hover:text-white transition">
       <i data-lucide="maximize" class="w-4 h-4"></i>
     </button>
+    <button id="btn-pres-fullscreen" title="Pantalla completa (F)" class="p-2 rounded-xl hover:bg-slate-800 text-slate-300 hover:text-white transition">
+      <i id="pres-fullscreen-icon" data-lucide="expand" class="w-4 h-4"></i>
+    </button>
     <button id="btn-pres-exit" title="Salir del Modo Presentación (Esc)" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-xs font-semibold text-white transition active:scale-95 ml-2">
       <i data-lucide="x" class="w-4 h-4"></i>
       <span>Salir</span>
     </button>
   </div>
+
+  <div id="pres-view-title" class="hidden fixed top-6 left-1/2 -translate-x-1/2 z-40 max-w-[70vw] truncate px-4 py-1.5 rounded-full bg-slate-900/80 text-white text-sm font-semibold tracking-wide backdrop-blur-md border border-slate-700 shadow-xl pointer-events-none"></div>
 
   <!-- ================= VISUAL HISTORY (TIMELINE) DRAWER ================= -->
   <div id="history-drawer" class="closed fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 shadow-2xl p-3 flex flex-col gap-2 max-h-52">

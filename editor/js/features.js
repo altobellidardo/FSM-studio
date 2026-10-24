@@ -957,7 +957,15 @@
       closeMinimizer,
       getLastMinimization: () => lastMinimization,
       renderAll,
-      updateViewportTransform
+      updateViewportTransform,
+      openPresentationMode,
+      exitPresentationMode,
+      goToPresentationIndex,
+      saveCurrentView,
+      deleteSavedView,
+      renameSavedView,
+      moveSavedView,
+      updatePresentationChrome
     };
   }
 })();

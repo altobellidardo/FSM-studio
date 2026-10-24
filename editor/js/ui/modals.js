@@ -297,22 +297,134 @@ function loadSampleMooreMachine() {
 /* 4. Presentation Mode & Saved Views                                 */
 /* ------------------------------------------------------------------ */
 let presentationAnimationId = null;
+let presentationIdleTimer = null;
+const PRESENTATION_IDLE_MS = 2500;
+
+function isPresentationFullscreen() {
+  return !!document.fullscreenElement;
+}
+
+function updateFullscreenButton() {
+  const btn = document.getElementById('btn-pres-fullscreen');
+  const icon = document.getElementById('pres-fullscreen-icon');
+  if (btn) btn.title = isPresentationFullscreen() ? 'Salir de pantalla completa (F)' : 'Pantalla completa (F)';
+  if (icon) {
+    icon.setAttribute('data-lucide', isPresentationFullscreen() ? 'minimize' : 'expand');
+    if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons();
+  }
+}
+
+async function togglePresentationFullscreen() {
+  try {
+    if (isPresentationFullscreen()) await document.exitFullscreen();
+    else await document.documentElement.requestFullscreen();
+  } catch (error) {
+    showToast('El navegador no permitió entrar en pantalla completa');
+  }
+  updateFullscreenButton();
+}
+
+function armPresentationIdle() {
+  if (!appState.presentationActive) return;
+  const dialogOpen = ['views-modal', 'confirm-modal'].some(id => {
+    const el = document.getElementById(id);
+    return !!el && !el.classList.contains('hidden');
+  });
+  if (dialogOpen) {
+    releasePresentationIdle();
+    return;
+  }
+  document.body.classList.remove('pres-idle');
+  clearTimeout(presentationIdleTimer);
+  presentationIdleTimer = setTimeout(() => {
+    if (appState.presentationActive) document.body.classList.add('pres-idle');
+  }, PRESENTATION_IDLE_MS);
+}
+
+function releasePresentationIdle() {
+  clearTimeout(presentationIdleTimer);
+  presentationIdleTimer = null;
+  document.body.classList.remove('pres-idle');
+}
+
+function clampPresentationIndex() {
+  const total = appState.savedViews.length;
+  if (total === 0) {
+    appState.presentationIndex = 0;
+    return;
+  }
+  appState.presentationIndex = Math.min(Math.max(appState.presentationIndex, 0), total - 1);
+}
+
+function currentPresentationView() {
+  clampPresentationIndex();
+  return appState.savedViews[appState.presentationIndex] || null;
+}
+
+function updatePresentationChrome() {
+  clampPresentationIndex();
+  const total = appState.savedViews.length;
+  const index = appState.presentationIndex;
+  const current = appState.savedViews[index];
+
+  const counter = document.getElementById('pres-counter');
+  if (counter) counter.textContent = total ? `${index + 1} / ${total}` : '— / —';
+
+  const title = document.getElementById('pres-view-title');
+  if (title) {
+    const showTitle = appState.presentationActive && !!current;
+    title.textContent = showTitle ? current.name : '';
+    title.classList.toggle('hidden', !showTitle);
+  }
+
+  const navIds = ['btn-pres-prev', 'btn-pres-next', 'btn-pres-delete'];
+  navIds.forEach(id => {
+    const btn = document.getElementById(id);
+    if (btn) btn.disabled = total === 0;
+  });
+  const deleteBtn = document.getElementById('btn-pres-delete');
+  if (deleteBtn) {
+    deleteBtn.title = current ? `Eliminar "${current.name}" (D)` : 'No hay vistas guardadas para eliminar';
+  }
+
+  updatePresentationViewsDropdown();
+}
 
 function openPresentationMode() {
   appState.presentationActive = true;
   document.body.classList.add('presentation-mode');
-  updatePresentationViewsDropdown();
+  clampPresentationIndex();
   if (appState.savedViews.length > 0) {
-    appState.presentationIndex = 0;
-    applySavedView(appState.savedViews[0], true);
+    applySavedView(appState.savedViews[appState.presentationIndex], true);
   }
-  showToast('Modo Presentación activo (F5/P o Esc para salir)');
+  updatePresentationChrome();
+  armPresentationIdle();
+  showToast('Modo Presentación activo (←/→ vistas · F pantalla completa · Esc para salir)');
 }
 
 function exitPresentationMode() {
   appState.presentationActive = false;
   document.body.classList.remove('presentation-mode');
+  releasePresentationIdle();
+  const title = document.getElementById('pres-view-title');
+  if (title) {
+    title.textContent = '';
+    title.classList.add('hidden');
+  }
+  if (isPresentationFullscreen()) {
+    document.exitFullscreen().catch(() => { });
+  }
+  updatePresentationChrome();
   scheduleRender();
+}
+
+function goToPresentationIndex(index, animate = true) {
+  const total = appState.savedViews.length;
+  if (total === 0) return;
+  appState.presentationIndex = ((index % total) + total) % total;
+  const view = appState.savedViews[appState.presentationIndex];
+  applySavedView(view, animate);
+  updatePresentationChrome();
 }
 
 function updatePresentationViewsDropdown() {
@@ -330,6 +442,63 @@ function updatePresentationViewsDropdown() {
     sel.appendChild(opt);
   });
   sel.value = appState.savedViews[appState.presentationIndex]?.id || '';
+}
+
+function deleteSavedView(id) {
+  const index = appState.savedViews.findIndex(v => v.id === id);
+  if (index === -1) return;
+  const view = appState.savedViews[index];
+
+  releasePresentationIdle();
+  openConfirmModal('Eliminar vista', `¿Eliminar la vista "${view.name}"? Esta acción no se puede deshacer.`, () => {
+    const removedAt = appState.savedViews.findIndex(v => v.id === id);
+    if (removedAt === -1) return;
+    appState.savedViews.splice(removedAt, 1);
+    if (appState.presentationIndex > removedAt) appState.presentationIndex--;
+    clampPresentationIndex();
+
+    if (appState.presentationActive) {
+      const next = appState.savedViews[appState.presentationIndex];
+      if (next) applySavedView(next, true);
+      else scheduleRender();
+    }
+
+    renderSavedViewsList();
+    updatePresentationChrome();
+    autoSaveToStorage();
+    showToast(`Vista eliminada: ${view.name}`);
+  });
+}
+
+function renameSavedView(id, name) {
+  const view = appState.savedViews.find(v => v.id === id);
+  if (!view) return;
+  const raw = name === undefined ? prompt('Nuevo nombre para la vista:', view.name) : name;
+  if (raw === null || raw === undefined) return; // prompt cancelled
+  const nextName = String(raw).trim();
+  if (!nextName || nextName === view.name) return;
+  view.name = nextName;
+  renderSavedViewsList();
+  updatePresentationChrome();
+  autoSaveToStorage();
+  showToast(`Vista renombrada: ${view.name}`);
+}
+
+function moveSavedView(id, delta) {
+  const from = appState.savedViews.findIndex(v => v.id === id);
+  const to = from + delta;
+  if (from === -1 || to < 0 || to >= appState.savedViews.length) return;
+
+  const activeId = appState.savedViews[appState.presentationIndex]?.id;
+  const [moved] = appState.savedViews.splice(from, 1);
+  appState.savedViews.splice(to, 0, moved);
+
+  const activeIndex = appState.savedViews.findIndex(v => v.id === activeId);
+  if (activeIndex !== -1) appState.presentationIndex = activeIndex;
+
+  renderSavedViewsList();
+  updatePresentationChrome();
+  autoSaveToStorage();
 }
 
 function smoothCameraTransition(targetView, duration = 650) {
@@ -380,6 +549,7 @@ function applySavedView(view, animate = true) {
     appState.view.scale = view.scale;
     updateViewportTransform();
   }
+  updatePresentationChrome();
   scheduleRender();
 }
 
@@ -393,7 +563,9 @@ function saveCurrentView(name) {
     collapsedGroups: appState.annotations.filter(a => a.type === 'group-box' && a.collapsed).map(a => a.id)
   };
   appState.savedViews.push(view);
-  updatePresentationViewsDropdown();
+  appState.presentationIndex = appState.savedViews.length - 1;
+  updatePresentationChrome();
+  if (document.getElementById('saved-views-list')) renderSavedViewsList();
   showToast(`Vista guardada: ${view.name}`);
   autoSaveToStorage();
 }
@@ -401,6 +573,7 @@ function saveCurrentView(name) {
 const viewsModal = document.getElementById('views-modal');
 function openViewsModal() {
   if (!viewsModal) return;
+  releasePresentationIdle();
   renderSavedViewsList();
   viewsModal.classList.remove('hidden');
   viewsModal.classList.add('flex');
@@ -409,6 +582,7 @@ function closeViewsModal() {
   if (!viewsModal) return;
   viewsModal.classList.add('hidden');
   viewsModal.classList.remove('flex');
+  if (appState.presentationActive) armPresentationIdle();
 }
 
 function renderSavedViewsList() {
@@ -418,18 +592,28 @@ function renderSavedViewsList() {
     list.innerHTML = '<div class="text-xs text-slate-400 py-3 text-center">No hay vistas guardadas todavía. Ajustá el zoom y guardá tu primera vista.</div>';
     return;
   }
-  list.innerHTML = appState.savedViews.map((v, i) => `
-    <div class="flex items-center justify-between p-2 rounded-xl border border-slate-200 dark:border-slate-800 text-xs">
-      <div class="flex items-center gap-2">
+  const total = appState.savedViews.length;
+  const activeId = appState.savedViews[appState.presentationIndex]?.id;
+  list.innerHTML = appState.savedViews.map((v, i) => {
+    const isActive = v.id === activeId;
+    return `
+    <div class="flex items-center justify-between gap-2 p-2 rounded-xl border text-xs ${isActive
+        ? 'border-indigo-400 dark:border-indigo-600 bg-indigo-50/60 dark:bg-indigo-950/30'
+        : 'border-slate-200 dark:border-slate-800'}">
+      <div class="flex items-center gap-2 min-w-0">
         <span class="font-bold text-slate-400">${i + 1}.</span>
-        <span class="font-semibold text-slate-700 dark:text-slate-200">${escapeHtml(v.name)}</span>
+        <span class="font-semibold text-slate-700 dark:text-slate-200 truncate">${escapeHtml(v.name)}</span>
       </div>
-      <div class="flex items-center gap-1">
-        <button data-apply-view="${v.id}" class="px-2 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 font-semibold text-[11px]">Ver</button>
-        <button data-del-view="${v.id}" class="p-1 text-rose-500 hover:bg-rose-50 rounded-lg"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+      <div class="flex items-center gap-0.5 shrink-0">
+        <button data-move-view="${v.id}" data-move-dir="-1" title="Subir" class="p-1 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-30 disabled:hover:bg-transparent" ${i === 0 ? 'disabled' : ''}><i data-lucide="chevron-up" class="w-3.5 h-3.5"></i></button>
+        <button data-move-view="${v.id}" data-move-dir="1" title="Bajar" class="p-1 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-30 disabled:hover:bg-transparent" ${i === total - 1 ? 'disabled' : ''}><i data-lucide="chevron-down" class="w-3.5 h-3.5"></i></button>
+        <button data-rename-view="${v.id}" title="Renombrar" class="p-1 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+        <button data-apply-view="${v.id}" class="px-2 py-1 ml-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 font-semibold text-[11px]">Ver</button>
+        <button data-del-view="${v.id}" title="Eliminar" class="p-1 rounded-lg text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
       </div>
     </div>
-  `).join('');
+  `;
+  }).join('');
   if (window.lucide && typeof window.lucide.createIcons === 'function') {
     window.lucide.createIcons();
   }
@@ -650,6 +834,7 @@ function closeConfirmModal() {
     m.classList.remove('flex');
   }
   confirmCallback = null;
+  if (appState.presentationActive) armPresentationIdle();
 }
 
 /* ------------------------------------------------------------------ */
@@ -765,34 +950,42 @@ function initModalsUI() {
   const btnPresNext = document.getElementById('btn-pres-next');
   if (btnPresNext) {
     btnPresNext.addEventListener('click', () => {
-      if (appState.savedViews.length === 0) return;
-      appState.presentationIndex = (appState.presentationIndex + 1) % appState.savedViews.length;
-      applySavedView(appState.savedViews[appState.presentationIndex], true);
-      const sel = document.getElementById('pres-views-select');
-      if (sel) sel.value = appState.savedViews[appState.presentationIndex].id;
+      goToPresentationIndex(appState.presentationIndex + 1);
     });
   }
 
   const btnPresPrev = document.getElementById('btn-pres-prev');
   if (btnPresPrev) {
     btnPresPrev.addEventListener('click', () => {
-      if (appState.savedViews.length === 0) return;
-      appState.presentationIndex = (appState.presentationIndex - 1 + appState.savedViews.length) % appState.savedViews.length;
-      applySavedView(appState.savedViews[appState.presentationIndex], true);
-      const sel = document.getElementById('pres-views-select');
-      if (sel) sel.value = appState.savedViews[appState.presentationIndex].id;
+      goToPresentationIndex(appState.presentationIndex - 1);
     });
   }
+
+  const btnPresDelete = document.getElementById('btn-pres-delete');
+  if (btnPresDelete) {
+    btnPresDelete.addEventListener('click', () => {
+      const view = currentPresentationView();
+      if (view) deleteSavedView(view.id);
+    });
+  }
+
+  const btnPresManage = document.getElementById('btn-pres-manage');
+  if (btnPresManage) btnPresManage.addEventListener('click', openViewsModal);
+
+  const btnPresFullscreen = document.getElementById('btn-pres-fullscreen');
+  if (btnPresFullscreen) btnPresFullscreen.addEventListener('click', togglePresentationFullscreen);
+
+  document.addEventListener('fullscreenchange', () => {
+    updateFullscreenButton();
+    if (appState.presentationActive) armPresentationIdle();
+  });
 
   const presViewsSelect = document.getElementById('pres-views-select');
   if (presViewsSelect) {
     presViewsSelect.addEventListener('change', (e) => {
       const id = e.target.value;
       const idx = appState.savedViews.findIndex(v => v.id === id);
-      if (idx !== -1) {
-        appState.presentationIndex = idx;
-        applySavedView(appState.savedViews[idx], true);
-      }
+      if (idx !== -1) goToPresentationIndex(idx);
     });
   }
 
@@ -800,12 +993,35 @@ function initModalsUI() {
   if (btnPresSaveView) {
     btnPresSaveView.addEventListener('click', () => {
       const name = prompt('Nombre para esta vista de cámara:');
-      if (name) saveCurrentView(name.trim());
+      if (name && name.trim()) saveCurrentView(name.trim());
     });
   }
 
   const btnPresFit = document.getElementById('btn-pres-fit');
-  if (btnPresFit) btnPresFit.addEventListener('click', fitDiagramToScreen);
+  if (btnPresFit) {
+    btnPresFit.addEventListener('click', () => {
+      fitDiagramToScreen();
+      armPresentationIdle();
+    });
+  }
+
+  // Keep the controller visible while the pointer is over it, and auto-hide it
+  // again after a short idle period so it does not cover the diagram.
+  const presentationBar = document.getElementById('presentation-bar');
+  if (presentationBar) {
+    presentationBar.addEventListener('pointerenter', releasePresentationIdle);
+    presentationBar.addEventListener('pointerleave', armPresentationIdle);
+    presentationBar.addEventListener('focusin', releasePresentationIdle);
+  }
+  document.addEventListener('pointermove', () => {
+    if (appState.presentationActive) armPresentationIdle();
+  }, { passive: true });
+  document.addEventListener('pointerdown', () => {
+    if (appState.presentationActive) armPresentationIdle();
+  }, { passive: true });
+  document.addEventListener('keydown', () => {
+    if (appState.presentationActive) armPresentationIdle();
+  });
 
   const btnViewsClose = document.getElementById('views-modal-close');
   if (btnViewsClose) btnViewsClose.addEventListener('click', closeViewsModal);
@@ -836,17 +1052,23 @@ function initModalsUI() {
       const applyBtn = e.target.closest('[data-apply-view]');
       if (applyBtn) {
         const id = applyBtn.dataset.applyView;
-        const v = appState.savedViews.find(item => item.id === id);
-        if (v) applySavedView(v, true);
+        const idx = appState.savedViews.findIndex(item => item.id === id);
+        if (idx !== -1) goToPresentationIndex(idx);
         return;
       }
       const delBtn = e.target.closest('[data-del-view]');
       if (delBtn) {
-        const id = delBtn.dataset.delView;
-        appState.savedViews = appState.savedViews.filter(item => item.id !== id);
-        renderSavedViewsList();
-        updatePresentationViewsDropdown();
-        autoSaveToStorage();
+        deleteSavedView(delBtn.dataset.delView);
+        return;
+      }
+      const renameBtn = e.target.closest('[data-rename-view]');
+      if (renameBtn) {
+        renameSavedView(renameBtn.dataset.renameView);
+        return;
+      }
+      const moveBtn = e.target.closest('[data-move-view]');
+      if (moveBtn) {
+        moveSavedView(moveBtn.dataset.moveView, Number(moveBtn.dataset.moveDir) || 0);
       }
     });
   }

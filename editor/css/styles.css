@@ -163,6 +163,31 @@
     body.presentation-mode #presentation-bar {
       display: flex !important;
     }
+    #presentation-bar,
+    #pres-view-title {
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+    body.presentation-mode.pres-idle #presentation-bar {
+      opacity: 0;
+      pointer-events: none;
+      transform: translate(-50%, 12px);
+    }
+    body.presentation-mode.pres-idle #pres-view-title {
+      opacity: 0;
+    }
+    body.presentation-mode.pres-idle {
+      cursor: none;
+    }
+    #presentation-bar button:disabled {
+      opacity: 0.3;
+      pointer-events: none;
+    }
+    #pres-view-title {
+      display: none;
+    }
+    body.presentation-mode #pres-view-title:not(.hidden) {
+      display: block;
+    }
 
     /* History visual drawer */
     #history-drawer {

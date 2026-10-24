@@ -1036,6 +1036,98 @@ try {
   passed++;
   console.log('✓ moore minimizer modal opens, computes partition trace, and closes cleanly');
 
+  const presentation = await cdp.evaluate(`(async () => {
+    const project = {
+      app: 'MooreStudio',
+      schemaVersion: window.MooreCore.SCHEMA_VERSION,
+      version: window.MooreCore.APP_VERSION,
+      states: [
+        { id: 's0', name: 'q0', output: '0', isInitial: true, x: 200, y: 200 },
+        { id: 's1', name: 'q1', output: '1', x: 520, y: 200 }
+      ],
+      transitions: [{ id: 't0', from: 's0', to: 's1', label: '0' }],
+      annotations: [],
+      savedViews: [
+        { id: 'v0', name: 'Intro', x: 0, y: 0, scale: 1 },
+        { id: 'v1', name: 'Detalle', x: -120, y: -40, scale: 1.6 },
+        { id: 'v2', name: 'Cierre', x: 90, y: 30, scale: 1.2 }
+      ],
+      alphabet: ['0']
+    };
+    window.MooreFeatures.importText(JSON.stringify(project), 'presentation.moore.json');
+    window.MooreFeatures.closeValidator();
+
+    const sleep = ms => new Promise(r => setTimeout(r, ms));
+    const counter = () => document.getElementById('pres-counter').textContent.trim();
+    const title = () => document.getElementById('pres-view-title').textContent.trim();
+    const views = () => window.MooreFeatures.getAppState().savedViews;
+
+    window.__MooreTest.openPresentationMode();
+    const opened = {
+      mode: document.body.classList.contains('presentation-mode'),
+      counter: counter(),
+      title: title(),
+      total: views().length
+    };
+
+    window.__MooreTest.goToPresentationIndex(1);
+    const afterNext = { counter: counter(), title: title() };
+
+    // Idle auto-hide must not trigger immediately, and must kick in after the delay.
+    const idleImmediately = document.body.classList.contains('pres-idle');
+    await sleep(2800);
+    const idleAfter = document.body.classList.contains('pres-idle');
+    document.dispatchEvent(new PointerEvent('pointermove', { bubbles: true }));
+    const idleReset = document.body.classList.contains('pres-idle');
+
+    // Deleting the current view (index 1 of 3) must clamp the index and keep the counter sane.
+    window.__MooreTest.deleteSavedView(views()[1].id);
+    const confirmVisible = !document.getElementById('confirm-modal').classList.contains('hidden');
+    document.getElementById('confirm-ok').click();
+    await sleep(80);
+    const afterDelete = {
+      total: views().length,
+      counter: counter(),
+      title: title(),
+      names: views().map(v => v.name)
+    };
+
+    // Rename and reorder the view being presented.
+    const currentView = views()[window.MooreFeatures.getAppState().presentationIndex];
+    window.__MooreTest.renameSavedView(currentView.id, 'Portada');
+    const renamedTitle = title();
+    window.__MooreTest.moveSavedView(currentView.id, -1);
+    const order = views().map(v => v.name);
+
+    window.__MooreTest.exitPresentationMode();
+    const exited = {
+      mode: document.body.classList.contains('presentation-mode'),
+      idle: document.body.classList.contains('pres-idle'),
+      titleHidden: document.getElementById('pres-view-title').classList.contains('hidden')
+    };
+
+    return { opened, afterNext, idleImmediately, idleAfter, idleReset, confirmVisible, afterDelete, renamedTitle, order, exited };
+  })()`);
+
+  assert(presentation.opened.mode === true, 'presentation mode did not activate');
+  assert(presentation.opened.total === 3, `expected 3 saved views, got ${presentation.opened.total}`);
+  assert(presentation.opened.counter === '1 / 3', `unexpected initial counter: ${presentation.opened.counter}`);
+  assert(presentation.opened.title === 'Intro', `unexpected initial view title: ${presentation.opened.title}`);
+  assert(presentation.afterNext.counter === '2 / 3', `next view did not advance the counter: ${presentation.afterNext.counter}`);
+  assert(presentation.afterNext.title === 'Detalle', `next view did not update the title: ${presentation.afterNext.title}`);
+  assert(presentation.idleImmediately === false, 'presentation controller hid immediately');
+  assert(presentation.idleAfter === true, 'presentation controller did not auto-hide after idle');
+  assert(presentation.idleReset === false, 'pointer move did not restore the presentation controller');
+  assert(presentation.confirmVisible === true, 'deleting a view did not ask for confirmation');
+  assert(presentation.afterDelete.total === 2, `view was not deleted: ${presentation.afterDelete.total} left`);
+  assert(presentation.afterDelete.counter === '2 / 2', `counter was not clamped after delete: ${presentation.afterDelete.counter}`);
+  assert(presentation.afterDelete.title === 'Cierre', `presentation jumped to an unexpected view: ${presentation.afterDelete.title}`);
+  assert(presentation.renamedTitle === 'Portada', `rename did not refresh the overlay: ${presentation.renamedTitle}`);
+  assert(presentation.order.join('|') === 'Portada|Intro', `reorder produced ${presentation.order.join('|')}`);
+  assert(presentation.exited.mode === false && presentation.exited.idle === false && presentation.exited.titleHidden === true, 'leaving presentation mode did not restore the editor chrome');
+  passed++;
+  console.log('✓ presentation mode: counter, overlay, delete, rename, reorder and idle auto-hide');
+
   console.log(`\nE2E passed: ${passed} checks`);
   if (cdp.exceptions.length) {
     console.warn(`Runtime exceptions observed (non-fatal): ${cdp.exceptions.length}`);

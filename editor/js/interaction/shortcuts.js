@@ -193,33 +193,77 @@ function initShortcutsUI() {
     const isInput = ['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName);
     if (isInput) return;
 
-    if (e.key === 'F5' || (e.key.toLowerCase() === 'p' && !e.ctrlKey && !e.metaKey && !e.altKey)) {
+    const modalOpen = (id) => {
+      const modal = document.getElementById(id);
+      return !!modal && !modal.classList.contains('hidden');
+    };
+
+    if (e.key === 'F5') {
       e.preventDefault();
       if (appState.presentationActive) exitPresentationMode();
       else openPresentationMode();
       return;
     }
 
+    if (e.key.toLowerCase() === 'p' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault();
+      // While presenting, P must not exit by accident (it is easy to hit while
+      // naming a view). Esc or the Salir button close the presentation.
+      if (!appState.presentationActive) openPresentationMode();
+      return;
+    }
+
     if (e.key === 'Escape') {
+      if (modalOpen('confirm-modal')) { closeConfirmModal(); return; }
+      if (modalOpen('views-modal') && typeof closeViewsModal === 'function') { closeViewsModal(); return; }
       if (appState.presentationActive) { exitPresentationMode(); return; }
       clearSelection();
       if (typeof closeContextMenu === 'function') closeContextMenu();
       if (typeof closeSearchModal === 'function') closeSearchModal();
       if (typeof closeTableModal === 'function') closeTableModal();
       if (typeof closeProject === 'function') closeProject();
-      if (typeof closeViewsModal === 'function') closeViewsModal();
       if (typeof closeColorPicker === 'function') closeColorPicker();
       if (typeof closeExportPreview === 'function') closeExportPreview();
       return;
     }
 
     if (appState.presentationActive) {
+      // Dialogs own the keyboard while they are open.
+      if (modalOpen('confirm-modal') || modalOpen('views-modal')) return;
+
+      const onSelect = document.activeElement?.tagName === 'SELECT';
+      if (onSelect && (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === ' ')) return;
+
       if (e.key === 'ArrowRight' || e.key === ' ') {
-        const next = document.getElementById('btn-pres-next');
-        if (next) next.click();
-      } else if (e.key === 'ArrowLeft') {
-        const prev = document.getElementById('btn-pres-prev');
-        if (prev) prev.click();
+        e.preventDefault();
+        goToPresentationIndex(appState.presentationIndex + 1);
+        return;
+      }
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        goToPresentationIndex(appState.presentationIndex - 1);
+        return;
+      }
+      if (e.key === 'Home') {
+        e.preventDefault();
+        goToPresentationIndex(0);
+        return;
+      }
+      if (e.key === 'End') {
+        e.preventDefault();
+        goToPresentationIndex(appState.savedViews.length - 1);
+        return;
+      }
+      if (e.key.toLowerCase() === 'f') {
+        e.preventDefault();
+        togglePresentationFullscreen();
+        return;
+      }
+      if (e.key.toLowerCase() === 'd') {
+        e.preventDefault();
+        const view = currentPresentationView();
+        if (view) deleteSavedView(view.id);
+        return;
       }
       return;
     }
