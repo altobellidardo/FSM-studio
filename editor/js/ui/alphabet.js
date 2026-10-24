@@ -11,7 +11,6 @@
   'use strict';
 
   const core = window.MooreCore || {};
-  const $ = id => document.getElementById(id);
 
   const modal = $('alphabet-modal');
   const chipsHost = $('alphabet-chips');
@@ -22,25 +21,6 @@
   const previewEl = $('alphabet-preview');
 
   const DEFAULT_PREVIEW = 'Aceptá rangos inclusivos: 2-9 o a-c. También podés pegar 0,1,2.';
-
-  function toast(message) {
-    if (typeof showToast === 'function') showToast(message);
-  }
-
-  function showModal(el) {
-    if (!el) return;
-    el.classList.remove('hidden');
-    el.classList.add('flex');
-    if (window.lucide && typeof window.lucide.createIcons === 'function') {
-      window.lucide.createIcons();
-    }
-  }
-
-  function hideModal(el) {
-    if (!el) return;
-    el.classList.add('hidden');
-    el.classList.remove('flex');
-  }
 
   function alphabet() {
     return Array.isArray(appState.alphabet) ? appState.alphabet : [];

@@ -15,20 +15,6 @@ const handlesLayer = document.getElementById('handles-layer');
 const smartGuidesLayer = document.getElementById('smart-guides-layer');
 const svgDefs = document.getElementById('svg-defs');
 
-function showToast(msg) {
-  const toast = document.getElementById('toast');
-  const toastMsg = document.getElementById('toast-msg');
-  if (!toast || !toastMsg) return;
-  toastMsg.textContent = msg;
-  toast.classList.remove('opacity-0');
-  toast.classList.add('opacity-100');
-  clearTimeout(window.__toastTimer);
-  window.__toastTimer = setTimeout(() => {
-    toast.classList.remove('opacity-100');
-    toast.classList.add('opacity-0');
-  }, 2200);
-}
-
 function screenToWorld(clientX, clientY) {
   const rect = svg.getBoundingClientRect();
   const sx = clientX - rect.left;

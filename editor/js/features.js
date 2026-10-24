@@ -12,7 +12,6 @@
   'use strict';
 
   const core = window.MooreCore || {};
-  const $ = id => document.getElementById(id);
 
   let lastSimulation = null;
   let highlightActive = false;
@@ -21,30 +20,6 @@
   /* ------------------------------------------------------------------ */
   /* Small helpers                                                       */
   /* ------------------------------------------------------------------ */
-
-  function toast(message) {
-    try {
-      if (typeof showToast === 'function') showToast(message);
-      else console.log(message);
-    } catch (error) {
-      console.log(message);
-    }
-  }
-
-  function showModal(modal) {
-    if (!modal) return;
-    modal.classList.remove('hidden');
-    modal.classList.add('flex');
-    if (window.lucide && typeof window.lucide.createIcons === 'function') {
-      window.lucide.createIcons();
-    }
-  }
-
-  function hideModal(modal) {
-    if (!modal) return;
-    modal.classList.add('hidden');
-    modal.classList.remove('flex');
-  }
 
   function relativeTime(timestamp) {
     const seconds = Math.max(0, Math.floor((Date.now() - timestamp) / 1000));
