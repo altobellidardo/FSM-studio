@@ -15,16 +15,7 @@
   }
 
   const C = root.MooreCore || {};
-  const { expandSymbols, normalizeAlphabet, sortSymbols, symbolsInUse } = C;
-
-  function stringsOf(value) {
-    return expandSymbols(value);
-  }
-
-  function labelOf(state, index) {
-    const name = String(state && state.name !== undefined && state.name !== null ? state.name : '').trim();
-    return name || `q${index}`;
-  }
+  const { expandSymbols, labelOf, normalizeAlphabet, sortSymbols, symbolsInUse } = C;
 
   function validateMoore(project) {
     const states = Array.isArray(project && project.states) ? project.states : [];
@@ -96,7 +87,7 @@
         return;
       }
 
-      const symbols = stringsOf(transition.label);
+      const symbols = expandSymbols(transition.label);
       if (!symbols.length) emptyLabels++;
       if (!outgoing.has(from)) outgoing.set(from, []);
       outgoing.get(from).push({ transition, symbols, to });

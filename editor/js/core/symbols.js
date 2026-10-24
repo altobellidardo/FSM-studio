@@ -238,6 +238,16 @@
     return symbolsInUse(project).filter(symbol => !declared.has(symbol));
   }
 
+  /**
+   * Display label for a state: its trimmed name, or the positional fallback.
+   * Shared by the validator and the minimizer so their reports never disagree
+   * on how an unnamed state is rendered.
+   */
+  function labelOf(state, index) {
+    const name = String(state && state.name !== undefined && state.name !== null ? state.name : '').trim();
+    return name || `q${index}`;
+  }
+
   return {
     MAX_RANGE_SPAN,
     MAX_ALPHABET_SIZE,
@@ -252,6 +262,7 @@
     isRangeToken,
     symbolsInUse,
     alphabetOf,
-    undeclaredSymbols
+    undeclaredSymbols,
+    labelOf
   };
 });

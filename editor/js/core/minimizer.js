@@ -15,16 +15,7 @@
   }
 
   const C = root.MooreCore || {};
-  const { expandSymbols, normalizeAlphabet, sortSymbols } = C;
-
-  function stringsOf(value) {
-    return expandSymbols(value);
-  }
-
-  function labelOf(state, index) {
-    const name = String(state && state.name !== undefined && state.name !== null ? state.name : '').trim();
-    return name || `q${index}`;
-  }
+  const { expandSymbols, labelOf, normalizeAlphabet, sortSymbols } = C;
 
   /**
    * Minimizes a Moore machine by partition refinement:
@@ -80,7 +71,7 @@
 
     for (const tr of transitions) {
       if (!stateMap.has(tr.from) || !stateMap.has(tr.to)) continue;
-      const symbols = stringsOf(tr.label);
+      const symbols = expandSymbols(tr.label);
       const fromMap = delta.get(tr.from);
 
       for (const sym of symbols) {
