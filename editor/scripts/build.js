@@ -5,7 +5,7 @@
  * - MooreStudio.offline.html  minified + vendored Tailwind/Lucide/jsPDF
  * External CDN libraries stay external in the first two by design.
  */
-import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 const root = join(import.meta.dir, '..');
@@ -18,31 +18,27 @@ const outputOfflinePath = join(outputDir, 'MooreStudio.offline.html');
 const html = readFileSync(indexPath, 'utf8');
 const css = readFileSync(join(root, 'css', 'styles.css'), 'utf8');
 
-const scriptOrder = [
-  'js/core/sanitize.js',
-  'js/core/schema.js',
-  'js/core/import.js',
-  'js/core/serialize.js',
-  'js/core/validator.js',
-  'js/core/simulator.js',
-  'js/core/minimizer.js',
-  'js/state/model.js',
-  'js/state/storage.js',
-  'js/state/history.js',
-  'js/diagram/geometry.js',
-  'js/diagram/guides.js',
-  'js/diagram/renderer.js',
-  'js/diagram/minimap.js',
-  'js/ui/color-picker.js',
-  'js/ui/inspector.js',
-  'js/ui/export.js',
-  'js/ui/modals.js',
-  'js/interaction/context-menu.js',
-  'js/interaction/pointer.js',
-  'js/interaction/shortcuts.js',
-  'js/app.js',
-  'js/features.js'
-];
+// Load order is the order of the <script> tags in index.html: single source of
+// truth. Adding a module means editing index.html only, and a module that is
+// never referenced is caught by the orphan check below.
+const scriptOrder = Array.from(
+  html.matchAll(/<script[^>]+src="\.\/(js\/[^"]+)"[^>]*><\/script>/g)
+).map(match => match[1]);
+
+if (!scriptOrder.length) {
+  throw new Error('No local module scripts found in index.html');
+}
+
+const taggedScripts = new Set(scriptOrder);
+const orphanModules = readdirSync(join(root, 'js'), { recursive: true })
+  .map(entry => String(entry).replace(/\\/g, '/'))
+  .filter(entry => entry.endsWith('.js'))
+  .map(entry => `js/${entry}`)
+  .filter(entry => !taggedScripts.has(entry));
+
+if (orphanModules.length) {
+  throw new Error(`Modules not referenced by index.html: ${orphanModules.join(', ')}`);
+}
 
 const sources = scriptOrder.map(script => {
   const path = join(root, script);
