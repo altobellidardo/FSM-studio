@@ -1,0 +1,6 @@
+# Commits that only reformat code: no logic, no behavior.
+# Git and GitHub skip them when attributing lines, so `git blame` and the
+# GitHub blame view keep pointing at the commit that actually wrote the code.
+#
+# https://git-scm.com/docs/git-blame#Documentation/git-blame.txt---ignore-revs-file-file
+5e875d7c28775bf89026b0e32552401a3caa0aeb
