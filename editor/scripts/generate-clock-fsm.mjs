@@ -97,7 +97,7 @@ const COLOR_ERR_EDGE = '#F43F5E';  // Rosa/Rojo para flechas hacia ERROR
 addState({ id: 's_init', name: 'INIT', output: toBin(0, 1), x: X_INIT, y: 1100, isInitial: true, color: COLOR_START });
 addTransition('s_init', 's_eme0x', '0', { color: '#4F46E5', labelDx: -60 });
 addTransition('s_init', 's_eme1x', '1', { color: '#4F46E5', labelDx: -60 });
-addTransition('s_init', 's_error', ['2', '3', '4', '5', '6', '7', '8', '9'], { color: COLOR_ERR_EDGE, labelDx: 0 });
+addTransition('s_init', 's_error', '2-9', { color: COLOR_ERR_EDGE, labelDx: 0 });
 
 // -------------------------------------------------------------
 // ESTADO ERROR: ante cualquier entrada inválida
@@ -115,7 +115,7 @@ addState({
 });
 addTransition('s_error', 's_eme0x', '0', { color: '#4F46E5', labelDx: -40, cyOffset: -30 });
 addTransition('s_error', 's_eme1x', '1', { color: '#4F46E5', labelDx: -40, cyOffset: 30 });
-addTransition('s_error', 's_error', ['2', '3', '4', '5', '6', '7', '8', '9'], { color: COLOR_ERROR, loopAngle: -Math.PI / 2 });
+addTransition('s_error', 's_error', '2-9', { color: COLOR_ERROR, loopAngle: -Math.PI / 2 });
 
 // -------------------------------------------------------------
 // STAGE 1: Mes decenas (1 bit: '0', '1')
@@ -236,11 +236,11 @@ for (let i = 0; i <= 8; i++) {
 addTransition('s_ed28', 's_error', '9', { color: COLOR_ERR_EDGE, cyOffset: 120 });
 
 addTransition('s_ed30', 's_edx0', '0', { color: COLOR_30D, labelDx: -100 });
-addTransition('s_ed30', 's_error', ['1', '2', '3', '4', '5', '6', '7', '8', '9'], { color: COLOR_ERR_EDGE, cyOffset: 120 });
+addTransition('s_ed30', 's_error', '1-9', { color: COLOR_ERR_EDGE, cyOffset: 120 });
 
 addTransition('s_ed3x', 's_edx0', '0', { color: COLOR_31D, labelDx: -100 });
 addTransition('s_ed3x', 's_edx1', '1', { color: COLOR_31D, labelDx: -100 });
-addTransition('s_ed3x', 's_error', ['2', '3', '4', '5', '6', '7', '8', '9'], { color: COLOR_ERR_EDGE, cyOffset: 120 });
+addTransition('s_ed3x', 's_error', '2-9', { color: COLOR_ERR_EDGE, cyOffset: 120 });
 
 // -------------------------------------------------------------
 // STAGE 5: Hora decenas (2 bits: '00', '01', '10')
@@ -331,7 +331,7 @@ for (let m = 0; m <= 5; m++) {
 
 // Lazo de reloj completado en estados finales
 for (let u = 0; u <= 9; u++) {
-  addTransition(`s_emix${u}`, `s_emix${u}`, ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'], {
+  addTransition(`s_emix${u}`, `s_emix${u}`, '0-9', {
     color: COLOR_START,
     dashed: true,
     loopAngle: u >= 5 ? Math.PI / 2 : -Math.PI / 2
@@ -446,7 +446,8 @@ const project = {
   states,
   transitions,
   annotations,
-  savedViews: []
+  savedViews: [],
+  alphabet: ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9']
 };
 
 // Validate
