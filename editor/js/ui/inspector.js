@@ -10,6 +10,7 @@ import { pushHistoryStep } from '../state/history.js';
 import { appState, rebuildStateMap, stateMap } from '../state/model.js';
 import { renderTransitionAlphabetPalette } from './alphabet.js';
 import { cpSet } from './color-picker.js';
+import { bindLiveNumeric, bindLiveText } from './controls.js';
 import { showToast } from './dom.js';
 import { createGroupWithSelection, openConfirmModal, toggleGroupFold } from './modals.js';
 
@@ -399,6 +400,19 @@ function syncBinaryToDecimalInput() {
 }
 
 export function initInspectorListeners() {
+  const selectedState = () => {
+    const state = stateMap.get(appState.selectedStateId);
+    return state ? [state] : [];
+  };
+  const selectedTransition = () => {
+    const transition = appState.transitions.find(t => t.id === appState.selectedTransId);
+    return transition ? [transition] : [];
+  };
+  const selectedAnnotation = () => {
+    const annotation = appState.annotations.find(a => a.id === appState.selectedAnnId);
+    return annotation ? [annotation] : [];
+  };
+
   const btnFmtSplit = document.getElementById('btn-fmt-split');
   if (btnFmtSplit) {
     btnFmtSplit.addEventListener('click', () => {
@@ -425,49 +439,14 @@ export function initInspectorListeners() {
     });
   }
 
-  const rngRadius = document.getElementById('rng-state-radius');
-  const numRadius = document.getElementById('num-state-radius');
-  if (rngRadius && numRadius) {
-    rngRadius.addEventListener('input', e => {
-      const val = parseInt(e.target.value, 10);
-      numRadius.value = val;
-      const st = stateMap.get(appState.selectedStateId);
-      if (st) { st.r = val; geometryCache.clear(); scheduleRender(); }
-    });
-    rngRadius.addEventListener('change', () => pushHistoryStep('Cambiar radio de estado'));
+  bindLiveNumeric('rng-state-radius', 'num-state-radius', 26, 95, selectedState, (state, value) => {
+    state.r = value;
+  }, 'Cambiar radio de estado');
 
-    numRadius.addEventListener('input', e => {
-      let val = parseInt(e.target.value, 10);
-      if (isNaN(val)) return;
-      val = Math.min(95, Math.max(26, val));
-      rngRadius.value = val;
-      const st = stateMap.get(appState.selectedStateId);
-      if (st) { st.r = val; geometryCache.clear(); scheduleRender(); }
-    });
-    numRadius.addEventListener('change', () => pushHistoryStep('Cambiar radio de estado'));
-  }
-
-  const rngTransSize = document.getElementById('rng-trans-labelsize');
-  const inpTransSize = document.getElementById('inp-trans-labelsize');
-  if (rngTransSize && inpTransSize) {
-    rngTransSize.addEventListener('input', e => {
-      const val = parseFloat(e.target.value);
-      inpTransSize.value = val;
-      const tr = appState.transitions.find(t => t.id === appState.selectedTransId);
-      if (tr) { tr.labelSize = val; appState.defaultLabelSize = val; geometryCache.clear(); scheduleRender(); }
-    });
-    rngTransSize.addEventListener('change', () => pushHistoryStep('Cambiar tamaño etiqueta'));
-
-    inpTransSize.addEventListener('input', e => {
-      let val = parseFloat(e.target.value);
-      if (isNaN(val)) return;
-      val = Math.min(32, Math.max(10, val));
-      rngTransSize.value = val;
-      const tr = appState.transitions.find(t => t.id === appState.selectedTransId);
-      if (tr) { tr.labelSize = val; appState.defaultLabelSize = val; geometryCache.clear(); scheduleRender(); }
-    });
-    inpTransSize.addEventListener('change', () => pushHistoryStep('Cambiar tamaño etiqueta'));
-  }
+  bindLiveNumeric('rng-trans-labelsize', 'inp-trans-labelsize', 10, 32, selectedTransition, (transition, value) => {
+    transition.labelSize = value;
+    appState.defaultLabelSize = value;
+  }, 'Cambiar tamaño etiqueta');
 
   const btnTransLabelSizeAll = document.getElementById('btn-trans-labelsize-all');
   if (btnTransLabelSizeAll) {
@@ -486,36 +465,13 @@ export function initInspectorListeners() {
     });
   }
 
-  const rngAnnSize = document.getElementById('rng-ann-fontsize');
-  const numAnnSize = document.getElementById('num-ann-fontsize');
-  if (rngAnnSize && numAnnSize) {
-    rngAnnSize.addEventListener('input', e => {
-      const val = parseInt(e.target.value, 10);
-      numAnnSize.value = val;
-      const ann = appState.annotations.find(a => a.id === appState.selectedAnnId);
-      if (ann) { ann.fontSize = val; scheduleRender(); }
-    });
-    rngAnnSize.addEventListener('change', () => pushHistoryStep('Cambiar fuente anotación'));
+  bindLiveNumeric('rng-ann-fontsize', 'num-ann-fontsize', 10, 48, selectedAnnotation, (annotation, value) => {
+    annotation.fontSize = value;
+  }, 'Cambiar fuente anotación');
 
-    numAnnSize.addEventListener('input', e => {
-      let val = parseInt(e.target.value, 10);
-      if (isNaN(val)) return;
-      val = Math.min(48, Math.max(10, val));
-      rngAnnSize.value = val;
-      const ann = appState.annotations.find(a => a.id === appState.selectedAnnId);
-      if (ann) { ann.fontSize = val; scheduleRender(); }
-    });
-    numAnnSize.addEventListener('change', () => pushHistoryStep('Cambiar fuente anotación'));
-  }
-
-  const inpStateName = document.getElementById('inp-state-name');
-  if (inpStateName) {
-    inpStateName.addEventListener('input', e => {
-      const st = stateMap.get(appState.selectedStateId);
-      if (st) { st.name = e.target.value; scheduleRender(); }
-    });
-    inpStateName.addEventListener('change', () => pushHistoryStep('Renombrar estado'));
-  }
+  bindLiveText('inp-state-name', selectedState, (state, value) => {
+    state.name = value;
+  }, 'Renombrar estado');
 
   const inpStateOutput = document.getElementById('inp-state-output');
   if (inpStateOutput) {
@@ -579,36 +535,13 @@ export function initInspectorListeners() {
     });
   }
 
-  const inpTransLabel = document.getElementById('inp-trans-label');
-  if (inpTransLabel) {
-    inpTransLabel.addEventListener('input', e => {
-      const tr = appState.transitions.find(t => t.id === appState.selectedTransId);
-      if (tr) { tr.label = e.target.value; geometryCache.clear(); scheduleRender(); }
-    });
-    inpTransLabel.addEventListener('change', () => pushHistoryStep('Cambiar condición flecha'));
-  }
+  bindLiveText('inp-trans-label', selectedTransition, (transition, value) => {
+    transition.label = value;
+  }, 'Cambiar condición flecha', { clearGeometry: true });
 
-  const rngTransWidth = document.getElementById('rng-trans-width');
-  const inpTransWidth = document.getElementById('inp-trans-width');
-  if (rngTransWidth && inpTransWidth) {
-    rngTransWidth.addEventListener('input', e => {
-      const val = parseFloat(e.target.value);
-      inpTransWidth.value = val;
-      const tr = appState.transitions.find(t => t.id === appState.selectedTransId);
-      if (tr) { tr.strokeWidth = val; geometryCache.clear(); scheduleRender(); }
-    });
-    rngTransWidth.addEventListener('change', () => pushHistoryStep('Cambiar grosor flecha'));
-
-    inpTransWidth.addEventListener('input', e => {
-      let val = parseFloat(e.target.value);
-      if (isNaN(val)) return;
-      val = Math.min(8, Math.max(1, val));
-      rngTransWidth.value = val;
-      const tr = appState.transitions.find(t => t.id === appState.selectedTransId);
-      if (tr) { tr.strokeWidth = val; geometryCache.clear(); scheduleRender(); }
-    });
-    inpTransWidth.addEventListener('change', () => pushHistoryStep('Cambiar grosor flecha'));
-  }
+  bindLiveNumeric('rng-trans-width', 'inp-trans-width', 1, 8, selectedTransition, (transition, value) => {
+    transition.strokeWidth = value;
+  }, 'Cambiar grosor flecha');
 
   const btnTransWidthAll = document.getElementById('btn-trans-width-all');
   if (btnTransWidthAll) {
@@ -651,23 +584,13 @@ export function initInspectorListeners() {
     });
   }
 
-  const inpAnnTitle = document.getElementById('inp-ann-title');
-  if (inpAnnTitle) {
-    inpAnnTitle.addEventListener('input', e => {
-      const ann = appState.annotations.find(a => a.id === appState.selectedAnnId);
-      if (ann) { ann.title = e.target.value; scheduleRender(); }
-    });
-    inpAnnTitle.addEventListener('change', () => pushHistoryStep('Cambiar título subdiagrama'));
-  }
+  bindLiveText('inp-ann-title', selectedAnnotation, (annotation, value) => {
+    annotation.title = value;
+  }, 'Cambiar título subdiagrama');
 
-  const inpAnnText = document.getElementById('inp-ann-text');
-  if (inpAnnText) {
-    inpAnnText.addEventListener('input', e => {
-      const ann = appState.annotations.find(a => a.id === appState.selectedAnnId);
-      if (ann) { ann.text = e.target.value; scheduleRender(); }
-    });
-    inpAnnText.addEventListener('change', () => pushHistoryStep('Cambiar texto anotación'));
-  }
+  bindLiveText('inp-ann-text', selectedAnnotation, (annotation, value) => {
+    annotation.text = value;
+  }, 'Cambiar texto anotación');
 
   const selAnnShape = document.getElementById('sel-ann-shape');
   if (selAnnShape) {
@@ -734,70 +657,6 @@ export function initInspectorListeners() {
 
   const selectedStates = () => appState.states.filter(s => appState.selIds.has(s.id));
   const selectedTransitions = () => appState.transitions.filter(t => appState.selTransIds.has(t.id));
-
-  function bindLiveText(inputId, getSelected, setValue, historyLabel) {
-    const input = document.getElementById(inputId);
-    if (!input) return;
-    input.addEventListener('input', () => {
-      const selected = getSelected();
-      if (!selected.length) return;
-      selected.forEach(el => { setValue(el, input.value); });
-      input.dataset.mixed = 'false';
-      input.title = '';
-      scheduleRender();
-    });
-    input.addEventListener('change', () => {
-      const selected = getSelected();
-      if (!selected.length) return;
-      pushHistoryStep(`${historyLabel}: "${input.value}" (${selected.length})`);
-    });
-  }
-
-  function bindLiveNumeric(rngId, numId, min, max, getSelected, setValue, historyLabel) {
-    const rng = document.getElementById(rngId);
-    const num = document.getElementById(numId);
-    if (!rng || !num) return;
-
-    const apply = raw => {
-      let v = parseFloat(raw);
-      if (isNaN(v)) return;
-      v = Math.min(max, Math.max(min, v));
-      const selected = getSelected();
-      if (!selected.length) return;
-      selected.forEach(el => { setValue(el, v); });
-      rng.title = '';
-      num.dataset.mixed = 'false';
-      num.title = '';
-      geometryCache.clear();
-      scheduleRender();
-    };
-
-    rng.addEventListener('input', e => {
-      num.value = e.target.value;
-      apply(e.target.value);
-    });
-
-    num.addEventListener('input', e => {
-      const v = parseFloat(e.target.value);
-      if (isNaN(v) || v < min || v > max) return;
-      rng.value = v;
-      apply(v);
-    });
-
-    const commit = () => {
-      let v = parseFloat(num.value);
-      if (isNaN(v)) return;
-      v = Math.min(max, Math.max(min, v));
-      rng.value = v;
-      num.value = v;
-      apply(v);
-      const selected = getSelected();
-      if (selected.length) pushHistoryStep(`${historyLabel}: ${v} (${selected.length})`);
-    };
-
-    rng.addEventListener('change', commit);
-    num.addEventListener('change', commit);
-  }
 
   bindLiveText('batch-output-val', selectedStates, (s, v) => { s.output = v; }, 'Salida en lote');
   bindLiveText('batch-trans-label', selectedTransitions, (t, v) => { t.label = v; }, 'Condición en lote');
