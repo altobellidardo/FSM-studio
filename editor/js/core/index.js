@@ -15,3 +15,4 @@ export * from './simulator.js';
 export * from './minimizer.js';
 export * from './binary.js';
 export * from './selection.js';
+export * from './arrange.js';

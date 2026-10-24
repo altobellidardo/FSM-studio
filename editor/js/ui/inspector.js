@@ -2,6 +2,7 @@
  * MooreStudio - Selection & Inspector Panel Bindings
  */
 import * as core from '../core/index.js';
+import { alignStates, distributeStates, reverseTransitions, straightenTransitions } from '../core/arrange.js';
 import { countSelection, describeSelection, diffSelection, formatNameList, mixedValue } from '../core/selection.js';
 import { geometryCache, getGroupMemberStates, isPointInsideBox } from '../diagram/geometry.js';
 import { renderAll, scheduleRender } from '../diagram/renderer.js';
@@ -862,19 +863,7 @@ export function initInspectorListeners() {
     btn.addEventListener('click', () => {
       const alignType = btn.dataset.align;
       const selected = appState.states.filter(s => appState.selIds.has(s.id));
-      if (selected.length < 2) return;
-
-      const minX = Math.min(...selected.map(s => s.x));
-      const maxX = Math.max(...selected.map(s => s.x));
-      const minY = Math.min(...selected.map(s => s.y));
-      const maxY = Math.max(...selected.map(s => s.y));
-
-      if (alignType === 'left') selected.forEach(s => { s.x = minX; });
-      if (alignType === 'right') selected.forEach(s => { s.x = maxX; });
-      if (alignType === 'hcenter') { const mid = (minX + maxX) / 2; selected.forEach(s => { s.x = mid; }); }
-      if (alignType === 'top') selected.forEach(s => { s.y = minY; });
-      if (alignType === 'bottom') selected.forEach(s => { s.y = maxY; });
-      if (alignType === 'vcenter') { const mid = (minY + maxY) / 2; selected.forEach(s => { s.y = mid; }); }
+      if (!alignStates(selected, alignType)) return;
 
       geometryCache.clear();
       pushHistoryStep(`Alinear estados (${alignType})`);
@@ -885,11 +874,11 @@ export function initInspectorListeners() {
   document.querySelectorAll('[data-dist]').forEach(btn => {
     btn.addEventListener('click', () => {
       const axis = btn.dataset.dist === 'horiz' ? 'x' : 'y';
-      const sel = appState.states.filter(s => appState.selIds.has(s.id)).sort((a, b) => a[axis] - b[axis]);
-      if (sel.length < 3) { showToast('Seleccioná al menos 3 estados para distribuir'); return; }
-      const first = sel[0][axis], last = sel[sel.length - 1][axis];
-      const step = (last - first) / (sel.length - 1);
-      sel.forEach((s, i) => { s[axis] = Math.round(first + step * i); });
+      const sel = appState.states.filter(s => appState.selIds.has(s.id));
+      if (!distributeStates(sel, axis)) {
+        showToast('Seleccioná al menos 3 estados para distribuir');
+        return;
+      }
       geometryCache.clear();
       pushHistoryStep(axis === 'x' ? 'Distribuir horizontal' : 'Distribuir vertical');
       scheduleRender();
@@ -900,16 +889,7 @@ export function initInspectorListeners() {
   if (btnResetCurve) {
     btnResetCurve.addEventListener('click', () => {
       const targets = appState.transitions.filter(t => appState.selTransIds.has(t.id));
-      if (!targets.length) return;
-      targets.forEach(tr => {
-        tr.cxOffset = 0;
-        tr.cyOffset = 0;
-        tr.labelDx = 0;
-        tr.labelDy = 0;
-        tr.loopAngle = -Math.PI / 2;
-        const source = appState.states.find(s => s.id === tr.from);
-        tr.loopDist = (source?.r || 38) + 58;
-      });
+      if (!straightenTransitions(targets, appState.states)) return;
       geometryCache.clear();
       pushHistoryStep('Enderezar curvas');
       renderAll();
@@ -920,13 +900,8 @@ export function initInspectorListeners() {
   const btnReverseTrans = document.getElementById('btn-reverse-trans');
   if (btnReverseTrans) {
     btnReverseTrans.addEventListener('click', () => {
-      const targets = appState.transitions.filter(t => appState.selTransIds.has(t.id) && t.from !== t.to);
-      if (!targets.length) return;
-      targets.forEach(tr => {
-        const tmp = tr.from;
-        tr.from = tr.to;
-        tr.to = tmp;
-      });
+      const targets = appState.transitions.filter(t => appState.selTransIds.has(t.id));
+      if (!reverseTransitions(targets)) return;
       geometryCache.clear();
       pushHistoryStep('Invertir flecha');
       renderAll();
