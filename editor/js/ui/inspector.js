@@ -371,25 +371,12 @@ function syncDecimalToBinaryOutput(triggerHistory = false) {
   const st = stateMap.get(appState.selectedStateId);
   if (!st || !decInput || !bitsInput || !outputInput) return;
 
-  const rawDec = decInput.value.trim();
-  if (rawDec === '') return;
+  const result = window.MooreCore.decimalToBinary(decInput.value, bitsInput.value);
+  if (!result) return;
 
-  const decVal = parseInt(rawDec, 10);
-  if (isNaN(decVal) || decVal < 0) return;
-
-  let bits = parseInt(bitsInput.value, 10);
-  if (isNaN(bits) || bits < 1) bits = 1;
-  if (bits > 32) bits = 32;
-
-  let bin = (decVal >>> 0).toString(2);
-  if (bin.length < bits) {
-    bin = bin.padStart(bits, '0');
-  } else if (bin.length > bits) {
-    bits = bin.length;
-    bitsInput.value = bits;
-  }
-  outputInput.value = bin;
-  st.output = bin;
+  bitsInput.value = result.bits;
+  outputInput.value = result.binary;
+  st.output = result.binary;
   scheduleRender();
   if (triggerHistory) pushHistoryStep('Cambiar salida de Moore (binario)');
 }
@@ -400,13 +387,9 @@ function syncBinaryToDecimalInput() {
   const outputInput = document.getElementById('inp-state-output');
   if (!decInput || !bitsInput || !outputInput) return;
 
-  const val = outputInput.value.trim();
-  if (/^[01]+$/.test(val)) {
-    decInput.value = parseInt(val, 2);
-    bitsInput.value = Math.max(1, Math.min(32, val.length));
-  } else {
-    decInput.value = '';
-  }
+  const result = window.MooreCore.binaryToDecimal(outputInput.value);
+  decInput.value = result ? result.decimal : '';
+  if (result) bitsInput.value = result.bits;
 }
 
 function initInspectorListeners() {
