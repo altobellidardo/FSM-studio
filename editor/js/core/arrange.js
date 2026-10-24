@@ -96,6 +96,34 @@ export function straightenTransitions(transitions, states) {
 }
 
 /**
+ * Renames every state with a prefix and a running index.
+ *
+ * `order: 'pos'` sorts by horizontal position first and falls back to the
+ * vertical one when two states are within 40px on x, which is how the diagram
+ * is read left-to-right, top-to-bottom.
+ *
+ * @param {Array<{ x: number, y: number, name?: string }>} states
+ * @param {{ prefix?: string, start?: number, order?: 'id'|'pos' }} [options]
+ * @returns {number} how many states were renamed
+ */
+export function renumberStates(states, options = {}) {
+  if (!Array.isArray(states) || states.length === 0) return 0;
+
+  const prefix = options.prefix === undefined ? 'q' : options.prefix;
+  const start = Number(options.start) || 0;
+
+  const ordered = options.order === 'pos'
+    ? [...states].sort((a, b) => (Math.abs(a.x - b.x) > 40 ? a.x - b.x : a.y - b.y))
+    : states;
+
+  ordered.forEach((state, index) => {
+    state.name = `${prefix}${start + index}`;
+  });
+
+  return ordered.length;
+}
+
+/**
  * Reverses the direction of every transition. Self-loops are left untouched
  * because swapping `from` and `to` would be a no-op with extra work.
  *

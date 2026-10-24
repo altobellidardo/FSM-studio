@@ -3,6 +3,8 @@
  */
 import * as core from '../core/index.js';
 import { escapeHtml } from '../core/sanitize.js';
+import { renumberStates } from '../core/arrange.js';
+import { buildMooreTable, tableToCsv, tableToLatex, tableToMarkdown } from '../core/table-export.js';
 import { computeTransitionGeometry, geometryCache, getCollapsedGroupPillBounds, isPointInsideBox, screenToWorld, snapValue, svg, worldToScreen } from '../diagram/geometry.js';
 import { scheduleRender, updateViewportTransform } from '../diagram/renderer.js';
 import { historyStack, pushHistoryStep } from '../state/history.js';
@@ -1088,16 +1090,10 @@ export function initModalsUI() {
     btnBatchRenumber.addEventListener('click', () => {
       if (!appState.states.length) return;
       const prefix = document.getElementById('batch-prefix')?.value.trim() || 'q';
-      const startIdx = Number(document.getElementById('batch-start')?.value) || 0;
+      const start = Number(document.getElementById('batch-start')?.value) || 0;
       const order = document.getElementById('batch-order')?.value;
 
-      const list = [...appState.states];
-      if (order === 'pos') {
-        list.sort((a, b) => (Math.abs(a.x - b.x) > 40 ? a.x - b.x : a.y - b.y));
-      }
-      list.forEach((s, idx) => {
-        s.name = `${prefix}${startIdx + idx}`;
-      });
+      if (!renumberStates(appState.states, { prefix, start, order })) return;
       pushHistoryStep('Renumerar estados');
       scheduleRender();
       renderSearchResults('');
@@ -1116,33 +1112,10 @@ export function initModalsUI() {
       const alphabet = alphabetSymbols();
       if (!alphabet.length) alphabet.push('0', '1');
 
-      const rows = appState.states.map(s => {
-        const nextCols = alphabet.map(inp => {
-          const tr = appState.transitions.find(t => {
-            if (t.from !== s.id) return false;
-            return transitionSymbols(t).includes(inp);
-          });
-          if (!tr) return '-';
-          const target = appState.states.find(st => st.id === tr.to);
-          return target ? target.name : '-';
-        });
-        const prefix = s.isInitial ? '→ ' : '';
-        const suffix = s.isFinal ? ' *' : '';
-        return {
-          name: s.name,
-          displayName: prefix + s.name + suffix,
-          output: s.output !== undefined && s.output !== null && s.output !== '' ? s.output : '-',
-          next: nextCols
-        };
-      });
+      const table = buildMooreTable(appState.states, appState.transitions, alphabet, transitionSymbols);
 
       if (fmt === 'csv') {
-        const headers = ['Estado Actual', ...alphabet.map(s => `Entrada ${s}`), 'Salida (Moore)'];
-        const csvLines = [
-          headers.map(h => `"${String(h).replace(/"/g, '""')}"`).join(','),
-          ...rows.map(r => [r.displayName, ...r.next, r.output].map(c => `"${String(c).replace(/"/g, '""')}"`).join(','))
-        ];
-        const blob = new Blob(['\uFEFF' + csvLines.join('\n')], { type: 'text/csv;charset=utf-8' });
+        const blob = new Blob(['\uFEFF' + tableToCsv(table)], { type: 'text/csv;charset=utf-8' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
@@ -1153,27 +1126,12 @@ export function initModalsUI() {
         URL.revokeObjectURL(url);
         showToast('Tabla exportada como CSV (Excel)');
       } else if (fmt === 'md') {
-        const headers = ['Estado (Q)', ...alphabet.map(s => `δ(q, ${s})`), 'Salida (λ)'];
-        const sep = headers.map(() => '---');
-        const lines = [
-          `| ${headers.join(' | ')} |`,
-          `| ${sep.join(' | ')} |`,
-          ...rows.map(r => `| ${[r.displayName, ...r.next, r.output].join(' | ')} |`)
-        ];
-        navigator.clipboard?.writeText(lines.join('\n')).then(
+        navigator.clipboard?.writeText(tableToMarkdown(table)).then(
           () => showToast('Tabla Markdown copiada al portapapeles'),
           () => showToast('No se pudo copiar al portapapeles')
         );
       } else if (fmt === 'latex') {
-        const BS = '\\';
-        const cols = 'l' + 'c'.repeat(alphabet.length) + 'c';
-        const headers = ['Estado $Q$', ...alphabet.map(s => `$${BS}delta(q, ${s})$`), `Salida $${BS}lambda$`];
-        const body = rows.map(r => {
-          const stClean = r.displayName.replace('→', `$${BS}rightarrow$`).replace(/\*/g, `$^*$`);
-          return stClean + ' & ' + [...r.next, r.output].join(' & ') + ` ${BS}${BS}`;
-        }).join('\n  ');
-        const tex = [`${BS}begin{tabular}{|${cols.split('').join('|')}|}`, `${BS}hline`, headers.join(' & ') + ` ${BS}${BS}`, `${BS}hline`, body, `${BS}hline`, `${BS}end{tabular}`].join('\n  ');
-        navigator.clipboard?.writeText(tex).then(
+        navigator.clipboard?.writeText(tableToLatex(table)).then(
           () => showToast('Código LaTeX copiado al portapapeles'),
           () => showToast('No se pudo copiar al portapapeles')
         );
@@ -1181,7 +1139,7 @@ export function initModalsUI() {
         const cols = ['Estado (Q)', ...alphabet.map(s => `Entrada ${s}`), 'Salida (λ)'];
         const colW = 130, rowH = 42, pad = 24;
         const width = cols.length * colW + pad * 2;
-        const height = (rows.length + 1) * rowH + pad * 2;
+        const height = (table.rows.length + 1) * rowH + pad * 2;
         const cvs = document.createElement('canvas');
         cvs.width = width * 2; cvs.height = height * 2;
         const ctx = cvs.getContext('2d');
@@ -1196,7 +1154,7 @@ export function initModalsUI() {
         cols.forEach((col, idx) => {
           ctx.fillText(col, pad + idx * colW + colW / 2, pad + rowH / 2);
         });
-        rows.forEach((r, rIdx) => {
+        table.rows.forEach((r, rIdx) => {
           const y = pad + (rIdx + 1) * rowH;
           ctx.beginPath(); ctx.moveTo(pad, y); ctx.lineTo(width - pad, y); ctx.stroke();
           const cells = [r.displayName, ...r.next, r.output];

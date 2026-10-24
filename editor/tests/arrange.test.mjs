@@ -3,6 +3,7 @@ import {
   ALIGN_MODES,
   alignStates,
   distributeStates,
+  renumberStates,
   reverseTransitions,
   straightenTransitions
 } from '../js/core/arrange.js';
@@ -150,5 +151,42 @@ describe('reverseTransitions', () => {
 
   test('tolerates a missing list', () => {
     expect(reverseTransitions(undefined)).toBe(0);
+  });
+});
+
+describe('renumberStates', () => {
+  test('names the states in their original order by default', () => {
+    const states = [state(90, 0), state(10, 0)];
+    expect(renumberStates(states)).toBe(2);
+    expect(states.map(s => s.name)).toEqual(['q0', 'q1']);
+  });
+
+  test('accepts a custom prefix and starting index', () => {
+    const states = [state(0, 0), state(10, 0)];
+    renumberStates(states, { prefix: 's', start: 5 });
+    expect(states.map(s => s.name)).toEqual(['s5', 's6']);
+  });
+
+  test('orders by position when asked: x first, y as the tie-breaker', () => {
+    const left = state(10, 300);
+    const center = state(20, 100);
+    const right = state(100, 200);
+    renumberStates([right, left, center], { order: 'pos' });
+    expect(center.name).toBe('q0');
+    expect(left.name).toBe('q1');
+    expect(right.name).toBe('q2');
+  });
+
+  test('treats states within 40px on x as the same column', () => {
+    const upper = state(10, 200);
+    const lower = state(20, 100);
+    renumberStates([upper, lower], { order: 'pos' });
+    expect(lower.name).toBe('q0');
+    expect(upper.name).toBe('q1');
+  });
+
+  test('does nothing with an empty list', () => {
+    expect(renumberStates([])).toBe(0);
+    expect(renumberStates(undefined)).toBe(0);
   });
 });
