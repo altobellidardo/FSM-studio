@@ -10,13 +10,6 @@
  *
  * Pure functions: never touch the DOM, never mutate their arguments.
  */
-((root, factory) => {
-  const api = factory();
-  if (typeof module !== 'undefined' && module.exports) module.exports = api;
-  root.MooreCore = Object.assign(root.MooreCore || {}, api);
-})(typeof globalThis !== 'undefined' ? globalThis : this, () => {
-  'use strict';
-
   const MAX_RANGE_SPAN = 512;
   const MAX_ALPHABET_SIZE = 64;
   const MAX_SYMBOL_LENGTH = 16;
@@ -248,7 +241,7 @@
     return name || `q${index}`;
   }
 
-  return {
+  export {
     MAX_RANGE_SPAN,
     MAX_ALPHABET_SIZE,
     MAX_SYMBOL_LENGTH,
@@ -265,4 +258,3 @@
     undeclaredSymbols,
     labelOf
   };
-});

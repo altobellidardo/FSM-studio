@@ -1,8 +1,10 @@
 /*
  * MooreStudio - IndexedDB Storage & BroadcastChannel Sync
  */
+import { renderProjectModal } from '../ui/modals.js';
+import { appState } from './model.js';
 
-let drafts = { currentId: null, items: {} };
+export let drafts = { currentId: null, items: {} };
 let saveTimer = null;
 
 const DB_NAME = 'MooreStudioDB';
@@ -20,15 +22,15 @@ try {
       }
     };
   }
-} catch(e) {}
+} catch {}
 
-function latestDraftId() {
+export function latestDraftId() {
   const ids = Object.keys(drafts.items);
   if (ids.length === 0) return null;
   return ids.sort((a, b) => (drafts.items[b].updated || 0) - (drafts.items[a].updated || 0))[0];
 }
 
-function initIndexedDB() {
+export function initIndexedDB() {
   return new Promise((resolve) => {
     try {
       if (!('indexedDB' in window) || !window.indexedDB) {
@@ -49,14 +51,14 @@ function initIndexedDB() {
       };
       req.onerror = () => { dbInstance = null; resolve(null); };
       req.onblocked = () => { dbInstance = null; resolve(null); };
-    } catch (err) {
+    } catch {
       dbInstance = null;
       resolve(null);
     }
   });
 }
 
-async function migrateLocalStorageToIDB() {
+export async function migrateLocalStorageToIDB() {
   try {
     const v2 = localStorage.getItem('moore_studio_drafts_v2');
     if (v2) {
@@ -67,7 +69,7 @@ async function migrateLocalStorageToIDB() {
         }
       }
     }
-  } catch (e) {}
+  } catch {}
 }
 
 function saveDraftToIDB(draft) {
@@ -76,7 +78,7 @@ function saveDraftToIDB(draft) {
       try {
         drafts.items[draft.id] = draft;
         localStorage.setItem('moore_studio_drafts_v2', JSON.stringify(drafts));
-      } catch(e) {}
+      } catch {}
       resolve();
       return;
     }
@@ -86,7 +88,7 @@ function saveDraftToIDB(draft) {
       store.put(draft);
       tx.oncomplete = () => resolve();
       tx.onerror = () => resolve();
-    } catch (e) {
+    } catch {
       try {
         drafts.items[draft.id] = draft;
         localStorage.setItem('moore_studio_drafts_v2', JSON.stringify(drafts));
@@ -96,11 +98,11 @@ function saveDraftToIDB(draft) {
   });
 }
 
-function deleteDraftFromIDB(id) {
+export function deleteDraftFromIDB(id) {
   return new Promise((resolve) => {
     if (!dbInstance) {
       delete drafts.items[id];
-      try { localStorage.setItem('moore_studio_drafts_v2', JSON.stringify(drafts)); } catch(e) {}
+      try { localStorage.setItem('moore_studio_drafts_v2', JSON.stringify(drafts)); } catch {}
       resolve();
       return;
     }
@@ -110,7 +112,7 @@ function deleteDraftFromIDB(id) {
       store.delete(id);
       tx.oncomplete = () => resolve();
       tx.onerror = () => resolve();
-    } catch (e) {
+    } catch {
       delete drafts.items[id];
       try { localStorage.setItem('moore_studio_drafts_v2', JSON.stringify(drafts)); } catch (_) {}
       resolve();
@@ -118,7 +120,7 @@ function deleteDraftFromIDB(id) {
   });
 }
 
-function loadDraftsFromIDB(renderUI = true) {
+export function loadDraftsFromIDB(renderUI = true) {
   return new Promise((resolve) => {
     if (!dbInstance) {
       loadDraftsStoreFallback();
@@ -145,7 +147,7 @@ function loadDraftsFromIDB(renderUI = true) {
         if (renderUI && typeof renderProjectModal === 'function') renderProjectModal();
         resolve(drafts);
       };
-    } catch (e) {
+    } catch {
       loadDraftsStoreFallback();
       if (renderUI && typeof renderProjectModal === 'function') renderProjectModal();
       resolve(drafts);
@@ -157,7 +159,7 @@ function loadDraftsStoreFallback() {
   try {
     const d = JSON.parse(localStorage.getItem('moore_studio_drafts_v2'));
     if (d && d.items) drafts = d;
-  } catch (e) {}
+  } catch {}
 }
 
 function setDraftDot(saved) {
@@ -165,7 +167,7 @@ function setDraftDot(saved) {
   if (dot) dot.className = 'w-2 h-2 rounded-full ' + (saved ? 'bg-emerald-500' : 'bg-amber-400');
 }
 
-async function persistDrafts() {
+export async function persistDrafts() {
   const cur = drafts.items[drafts.currentId];
   if (cur) {
     await saveDraftToIDB(cur);
@@ -176,13 +178,13 @@ async function persistDrafts() {
   }
 }
 
-function autoSaveToStorage() {
+export function autoSaveToStorage() {
   setDraftDot(false);
   clearTimeout(saveTimer);
   saveTimer = setTimeout(flushDraft, 500);
 }
 
-function flushDraft() {
+export function flushDraft() {
   clearTimeout(saveTimer);
   const d = drafts.items[drafts.currentId];
   if (!d) return;

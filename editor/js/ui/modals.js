@@ -1,6 +1,16 @@
 /*
  * MooreStudio - Modal Dialogs, Presentation Mode, Search & Table Tools
  */
+import * as core from '../core/index.js';
+import { escapeHtml } from '../core/sanitize.js';
+import { computeTransitionGeometry, geometryCache, getCollapsedGroupPillBounds, isPointInsideBox, screenToWorld, snapValue, svg, worldToScreen } from '../diagram/geometry.js';
+import { scheduleRender, updateViewportTransform } from '../diagram/renderer.js';
+import { historyStack, pushHistoryStep } from '../state/history.js';
+import { appState, normalizeProjectData, rebuildStateMap, stateMap, uid } from '../state/model.js';
+import { autoSaveToStorage, deleteDraftFromIDB, drafts, flushDraft, latestDraftId, persistDrafts } from '../state/storage.js';
+import { renderAlphabetUI } from './alphabet.js';
+import { showToast } from './dom.js';
+import { clearSelection, selectAnnotation, selectState, selectTransition } from './inspector.js';
 
 /* ------------------------------------------------------------------ */
 /* 1. Label and Annotation Inline Editors                             */
@@ -10,7 +20,7 @@ let editingTransId = null;
 let editingAnnId = null;
 let editingAnnField = null; // 'text' | 'title'
 
-function openLabelEditor(transId) {
+export function openLabelEditor(transId) {
   const tr = appState.transitions.find(t => t.id === transId);
   if (!tr || !labelEditor) return;
   editingTransId = transId;
@@ -27,7 +37,7 @@ function openLabelEditor(transId) {
   labelEditor.select();
 }
 
-function openAnnotationInlineEditor(annId) {
+export function openAnnotationInlineEditor(annId) {
   const ann = appState.annotations.find(a => a.id === annId);
   if (!ann || !labelEditor) return;
   closeLabelEditor(true);
@@ -44,7 +54,7 @@ function openAnnotationInlineEditor(annId) {
   labelEditor.select();
 }
 
-function openGroupTitleInlineEditor(annId) {
+export function openGroupTitleInlineEditor(annId) {
   const ann = appState.annotations.find(a => a.id === annId);
   if (!ann || !labelEditor) return;
   closeLabelEditor(true);
@@ -104,7 +114,7 @@ if (labelEditor) {
 /* ------------------------------------------------------------------ */
 /* 2. Annotations & Subdiagram Logic                                  */
 /* ------------------------------------------------------------------ */
-function insertAnnotationAt(type, x, y) {
+export function insertAnnotationAt(type, x, y) {
   const boxX = typeof x === 'number' ? x : 200;
   const boxY = typeof y === 'number' ? y : 200;
   const ann = {
@@ -133,7 +143,7 @@ function insertAnnotationAt(type, x, y) {
   scheduleRender();
 }
 
-function toggleGroupFold(annId) {
+export function toggleGroupFold(annId) {
   const ann = appState.annotations.find(a => a.id === annId);
   if (!ann || ann.type !== 'group-box') return;
   ann.collapsed = !ann.collapsed;
@@ -142,7 +152,7 @@ function toggleGroupFold(annId) {
   scheduleRender();
 }
 
-function createGroupWithSelection() {
+export function createGroupWithSelection() {
   if (appState.selIds.size === 0) return;
   const states = appState.states.filter(s => appState.selIds.has(s.id));
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
@@ -181,7 +191,7 @@ function createGroupWithSelection() {
 /* ------------------------------------------------------------------ */
 /* 3. Diagram Utilities & Connections                                 */
 /* ------------------------------------------------------------------ */
-function handleConnectStateTap(stId) {
+export function handleConnectStateTap(stId) {
   if (!appState.connectOriginId) {
     appState.connectOriginId = stId;
     scheduleRender();
@@ -213,7 +223,7 @@ function handleConnectStateTap(stId) {
   }
 }
 
-function createNewStateAt(x, y) {
+export function createNewStateAt(x, y) {
   const count = appState.states.length;
   const s = {
     id: uid('st'),
@@ -235,7 +245,7 @@ function createNewStateAt(x, y) {
   return s;
 }
 
-function fitDiagramToScreen() {
+export function fitDiagramToScreen() {
   if (appState.states.length === 0 && appState.annotations.length === 0) {
     appState.view = { x: 0, y: 0, scale: 1 };
     updateViewportTransform();
@@ -269,7 +279,7 @@ function fitDiagramToScreen() {
   updateViewportTransform();
 }
 
-function loadSampleMooreMachine() {
+export function loadSampleMooreMachine() {
   createDraft('Detector 101 (Moore)', [
     { id: 's0', name: 'q0', output: '0', x: 220, y: 300, r: 38, format: 'split', isInitial: true, initialDir: 'left', isFinal: false, fill: '#FFFFFF', stroke: '#1E293B', textColor: '#0F172A' },
     { id: 's1', name: 'q1', output: '0', x: 420, y: 300, r: 38, format: 'split', isInitial: false, isFinal: false, fill: '#FFFFFF', stroke: '#1E293B', textColor: '#0F172A' },
@@ -314,11 +324,11 @@ function updateFullscreenButton() {
   }
 }
 
-async function togglePresentationFullscreen() {
+export async function togglePresentationFullscreen() {
   try {
     if (isPresentationFullscreen()) await document.exitFullscreen();
     else await document.documentElement.requestFullscreen();
-  } catch (error) {
+  } catch {
     showToast('El navegador no permitió entrar en pantalla completa');
   }
   updateFullscreenButton();
@@ -356,12 +366,12 @@ function clampPresentationIndex() {
   appState.presentationIndex = Math.min(Math.max(appState.presentationIndex, 0), total - 1);
 }
 
-function currentPresentationView() {
+export function currentPresentationView() {
   clampPresentationIndex();
   return appState.savedViews[appState.presentationIndex] || null;
 }
 
-function updatePresentationChrome() {
+export function updatePresentationChrome() {
   clampPresentationIndex();
   const total = appState.savedViews.length;
   const index = appState.presentationIndex;
@@ -390,7 +400,7 @@ function updatePresentationChrome() {
   updatePresentationViewsDropdown();
 }
 
-function openPresentationMode() {
+export function openPresentationMode() {
   appState.presentationActive = true;
   document.body.classList.add('presentation-mode');
   clampPresentationIndex();
@@ -402,7 +412,7 @@ function openPresentationMode() {
   showToast('Modo Presentación activo (←/→ vistas · F pantalla completa · Esc para salir)');
 }
 
-function exitPresentationMode() {
+export function exitPresentationMode() {
   appState.presentationActive = false;
   document.body.classList.remove('presentation-mode');
   releasePresentationIdle();
@@ -418,7 +428,7 @@ function exitPresentationMode() {
   scheduleRender();
 }
 
-function goToPresentationIndex(index, animate = true) {
+export function goToPresentationIndex(index, animate = true) {
   const total = appState.savedViews.length;
   if (total === 0) return;
   appState.presentationIndex = ((index % total) + total) % total;
@@ -444,7 +454,7 @@ function updatePresentationViewsDropdown() {
   sel.value = appState.savedViews[appState.presentationIndex]?.id || '';
 }
 
-function deleteSavedView(id) {
+export function deleteSavedView(id) {
   const index = appState.savedViews.findIndex(v => v.id === id);
   if (index === -1) return;
   const view = appState.savedViews[index];
@@ -470,7 +480,7 @@ function deleteSavedView(id) {
   });
 }
 
-function renameSavedView(id, name) {
+export function renameSavedView(id, name) {
   const view = appState.savedViews.find(v => v.id === id);
   if (!view) return;
   const raw = name === undefined ? prompt('Nuevo nombre para la vista:', view.name) : name;
@@ -484,7 +494,7 @@ function renameSavedView(id, name) {
   showToast(`Vista renombrada: ${view.name}`);
 }
 
-function moveSavedView(id, delta) {
+export function moveSavedView(id, delta) {
   const from = appState.savedViews.findIndex(v => v.id === id);
   const to = from + delta;
   if (from === -1 || to < 0 || to >= appState.savedViews.length) return;
@@ -553,7 +563,7 @@ function applySavedView(view, animate = true) {
   scheduleRender();
 }
 
-function saveCurrentView(name) {
+export function saveCurrentView(name) {
   const view = {
     id: uid('view'),
     name: name || `Vista ${appState.savedViews.length + 1}`,
@@ -578,7 +588,7 @@ function openViewsModal() {
   viewsModal.classList.remove('hidden');
   viewsModal.classList.add('flex');
 }
-function closeViewsModal() {
+export function closeViewsModal() {
   if (!viewsModal) return;
   viewsModal.classList.add('hidden');
   viewsModal.classList.remove('flex');
@@ -624,7 +634,7 @@ function renderSavedViewsList() {
 /* ------------------------------------------------------------------ */
 const searchModal = document.getElementById('search-modal');
 
-function openSearchModal() {
+export function openSearchModal() {
   if (!searchModal) return;
   searchModal.classList.remove('hidden');
   searchModal.classList.add('flex');
@@ -632,13 +642,13 @@ function openSearchModal() {
   const inp = document.getElementById('inp-search-filter');
   if (inp) inp.focus();
 }
-function closeSearchModal() {
+export function closeSearchModal() {
   if (!searchModal) return;
   searchModal.classList.add('hidden');
   searchModal.classList.remove('flex');
 }
 
-function renderSearchResults(filter) {
+export function renderSearchResults(filter) {
   const list = document.getElementById('search-results-list');
   if (!list) return;
   const filtered = appState.states.filter(s => (s.name || '').toLowerCase().includes(filter) || String(s.output || '').toLowerCase().includes(filter));
@@ -660,13 +670,13 @@ function renderSearchResults(filter) {
 /* ------------------------------------------------------------------ */
 const tableModal = document.getElementById('table-modal');
 
-function openTableModal() {
+export function openTableModal() {
   if (!tableModal) return;
   tableModal.classList.remove('hidden');
   tableModal.classList.add('flex');
   renderMooreTable();
 }
-function closeTableModal() {
+export function closeTableModal() {
   if (!tableModal) return;
   tableModal.classList.add('hidden');
   tableModal.classList.remove('flex');
@@ -677,7 +687,7 @@ function closeTableModal() {
  * from the labels. Both paths come from the shared MooreCore parser.
  */
 function alphabetSymbols() {
-  const api = window.MooreCore || {};
+  const api = core;
   if (typeof api.alphabetOf === 'function') {
     return api.alphabetOf({ alphabet: appState.alphabet, transitions: appState.transitions });
   }
@@ -685,7 +695,7 @@ function alphabetSymbols() {
 }
 
 function transitionSymbols(transition) {
-  const api = window.MooreCore || {};
+  const api = core;
   if (typeof api.expandSymbols === 'function') return api.expandSymbols(transition && transition.label);
   return String((transition && transition.label) || '')
     .split(/[,/]/)
@@ -693,7 +703,7 @@ function transitionSymbols(transition) {
     .filter(Boolean);
 }
 
-function renderMooreTable() {
+export function renderMooreTable() {
   const content = document.getElementById('table-modal-content');
   if (!content) return;
   if (appState.states.length === 0) {
@@ -737,7 +747,7 @@ function renderMooreTable() {
 const projectModal = document.getElementById('project-modal');
 const draftList = document.getElementById('draft-list');
 
-function openDraft(id, fit) {
+export function openDraft(id, fit) {
   if (id !== drafts.currentId) flushDraft();
   const d = drafts.items[id];
   if (!d) return;
@@ -763,7 +773,7 @@ function openDraft(id, fit) {
   persistDrafts();
 }
 
-function createDraft(name, states, transitions, annotations, savedViews, alphabet) {
+export function createDraft(name, states, transitions, annotations, savedViews, alphabet) {
   flushDraft();
   const id = uid('dr');
   const norm = normalizeProjectData(states, transitions, annotations, savedViews, alphabet);
@@ -793,7 +803,7 @@ function deleteDraft(id) {
   renderProjectModal();
 }
 
-function renderProjectModal() {
+export function renderProjectModal() {
   if (!draftList) return;
   const ids = Object.keys(drafts.items).sort((a, b) => (drafts.items[b].updated || 0) - (drafts.items[a].updated || 0));
   draftList.innerHTML = ids.map(id => {
@@ -812,10 +822,10 @@ function renderProjectModal() {
 }
 
 function openProject() { flushDraft(); renderProjectModal(); if (projectModal) { projectModal.classList.remove('hidden'); projectModal.classList.add('flex'); } }
-function closeProject() { if (projectModal) { projectModal.classList.add('hidden'); projectModal.classList.remove('flex'); } }
+export function closeProject() { if (projectModal) { projectModal.classList.add('hidden'); projectModal.classList.remove('flex'); } }
 
 let confirmCallback = null;
-function openConfirmModal(title, msg, onOk) {
+export function openConfirmModal(title, msg, onOk) {
   const elTitle = document.getElementById('confirm-title');
   const elMsg = document.getElementById('confirm-msg');
   if (elTitle) elTitle.textContent = title;
@@ -827,7 +837,7 @@ function openConfirmModal(title, msg, onOk) {
     m.classList.add('flex');
   }
 }
-function closeConfirmModal() {
+export function closeConfirmModal() {
   const m = document.getElementById('confirm-modal');
   if (m) {
     m.classList.add('hidden');
@@ -840,7 +850,7 @@ function closeConfirmModal() {
 /* ------------------------------------------------------------------ */
 /* 8. Event Listener Registrations                                    */
 /* ------------------------------------------------------------------ */
-function initModalsUI() {
+export function initModalsUI() {
   const btnOpenSearch = document.getElementById('btn-open-search');
   if (btnOpenSearch) btnOpenSearch.addEventListener('click', openSearchModal);
 

@@ -11,18 +11,16 @@
     "rules": {
       "preset": "recommended",
       "correctness": {
-        "noUndeclaredVariables": "off",
-        "noUnusedVariables": "off"
+        "noUndeclaredVariables": "error",
+        "noUnusedVariables": "error",
+        "noUnusedImports": "error"
       },
-      "suspicious": {
-        "noRedundantUseStrict": "off"
-      },
-      "style": {
-        "useConst": "off"
-      }
+      "suspicious": {},
+      "style": {}
     }
   },
   "javascript": {
+    "globals": ["Bun"],
     "formatter": {
       "quoteStyle": "single",
       "semicolons": "always"

@@ -2,20 +2,7 @@
  * Moore machine step-by-step simulator.
  * Pure function: takes a project and a word, returns a trace without mutating state.
  */
-((root, factory) => {
-  const api = factory(root);
-  if (typeof module !== 'undefined' && module.exports) module.exports = api;
-  root.MooreCore = Object.assign(root.MooreCore || {}, api);
-})(typeof globalThis !== 'undefined' ? globalThis : this, (root) => {
-  'use strict';
-
-  // Required in CommonJS tests; skipped in the browser bundle.
-  if (typeof require === 'function') {
-    try { require('./symbols.js'); } catch (error) { /* browser or bundled */ }
-  }
-
-  const C = root.MooreCore || {};
-  const { expandSymbols, normalizeAlphabet } = C;
+import { expandSymbols, normalizeAlphabet } from './symbols.js';
 
   function symbolsOf(label) {
     return expandSymbols(label);
@@ -210,5 +197,4 @@
     };
   }
 
-  return { simulateMoore, tokenizeWord, symbolsOf };
-});
+  export { simulateMoore, tokenizeWord, symbolsOf };

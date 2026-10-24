@@ -1,10 +1,18 @@
 /*
  * MooreStudio - Custom Context Menu (Right-Click & Long-Press Actions)
  */
+import { escapeHtml } from '../core/sanitize.js';
+import { snapValue, svg } from '../diagram/geometry.js';
+import { scheduleRender } from '../diagram/renderer.js';
+import { pushHistoryStep } from '../state/history.js';
+import { appState, stateMap } from '../state/model.js';
+import { deleteSelectedElements, selectAnnotation, selectState, selectTransition } from '../ui/inspector.js';
+import { createNewStateAt, fitDiagramToScreen, handleConnectStateTap, insertAnnotationAt, openLabelEditor, toggleGroupFold } from '../ui/modals.js';
+import { setMode } from './shortcuts.js';
 
 const contextMenu = document.getElementById('context-menu');
 
-function openContextMenu({ clientX, clientY, worldX, worldY, stateId, transId, annId }) {
+export function openContextMenu({ clientX, clientY, worldX, worldY, stateId, transId, annId }) {
   if (!contextMenu) return;
   contextMenu.innerHTML = '';
   const items = [];
@@ -155,7 +163,7 @@ function openContextMenu({ clientX, clientY, worldX, worldY, stateId, transId, a
   }
 }
 
-function closeContextMenu() {
+export function closeContextMenu() {
   if (contextMenu) contextMenu.classList.add('hidden');
 }
 

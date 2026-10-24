@@ -1,8 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { createRequire } from 'node:module';
-
-const require = createRequire(import.meta.url);
-const { MAX_BITS, MIN_BITS, binaryToDecimal, decimalToBinary } = require('../js/core/binary.js');
+import { MAX_BITS, MIN_BITS, binaryToDecimal, decimalToBinary } from '../js/core/binary.js';
 
 describe('decimalToBinary', () => {
   test('pads to the requested width', () => {

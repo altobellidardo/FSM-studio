@@ -1,6 +1,15 @@
 /*
  * MooreStudio - Selection & Inspector Panel Bindings
  */
+import * as core from '../core/index.js';
+import { geometryCache, getGroupMemberStates, isPointInsideBox } from '../diagram/geometry.js';
+import { renderAll, scheduleRender } from '../diagram/renderer.js';
+import { pushHistoryStep } from '../state/history.js';
+import { appState, rebuildStateMap, stateMap } from '../state/model.js';
+import { renderTransitionAlphabetPalette } from './alphabet.js';
+import { cpSet } from './color-picker.js';
+import { showToast } from './dom.js';
+import { createGroupWithSelection, openConfirmModal, toggleGroupFold } from './modals.js';
 
 const inspectorPanel = document.getElementById('inspector-panel');
 const inspState = document.getElementById('insp-state');
@@ -8,7 +17,7 @@ const inspTrans = document.getElementById('insp-trans');
 const inspAnn = document.getElementById('insp-ann');
 const inspMulti = document.getElementById('insp-multi');
 
-function selectState(id) {
+export function selectState(id) {
   appState.selIds.clear();
   appState.selTransIds.clear();
   appState.selAnnIds.clear();
@@ -19,7 +28,7 @@ function selectState(id) {
   scheduleRender();
 }
 
-function toggleState(id) {
+export function toggleState(id) {
   appState.selTransIds.clear();
   appState.selAnnIds.clear();
   if (appState.selIds.has(id)) appState.selIds.delete(id);
@@ -28,7 +37,7 @@ function toggleState(id) {
   scheduleRender();
 }
 
-function selectTransition(id) {
+export function selectTransition(id) {
   appState.selIds.clear();
   appState.selTransIds.clear();
   appState.selAnnIds.clear();
@@ -39,7 +48,7 @@ function selectTransition(id) {
   scheduleRender();
 }
 
-function toggleTransition(id) {
+export function toggleTransition(id) {
   appState.selIds.clear();
   appState.selAnnIds.clear();
   if (appState.selTransIds.has(id)) appState.selTransIds.delete(id);
@@ -48,7 +57,7 @@ function toggleTransition(id) {
   scheduleRender();
 }
 
-function selectAnnotation(id) {
+export function selectAnnotation(id) {
   appState.selIds.clear();
   appState.selTransIds.clear();
   appState.selAnnIds.clear();
@@ -59,7 +68,7 @@ function selectAnnotation(id) {
   scheduleRender();
 }
 
-function toggleAnnotation(id) {
+export function toggleAnnotation(id) {
   appState.selIds.clear();
   appState.selTransIds.clear();
   if (appState.selAnnIds.has(id)) appState.selAnnIds.delete(id);
@@ -68,7 +77,7 @@ function toggleAnnotation(id) {
   scheduleRender();
 }
 
-function clearSelection() {
+export function clearSelection() {
   appState.selIds.clear();
   appState.selTransIds.clear();
   appState.selAnnIds.clear();
@@ -78,7 +87,7 @@ function clearSelection() {
   scheduleRender();
 }
 
-function deleteSelectedElements() {
+export function deleteSelectedElements() {
   const nS = appState.selIds.size, nT = appState.selTransIds.size, nA = appState.selAnnIds.size;
   if (nS + nT + nA === 0) return;
   if (nS) {
@@ -104,7 +113,7 @@ function deleteSelectedElements() {
   scheduleRender();
 }
 
-function selectAllStates() {
+export function selectAllStates() {
   if (!appState.states.length) return;
   appState.selIds = new Set(appState.states.map(s => s.id));
   appState.selTransIds.clear();
@@ -115,7 +124,7 @@ function selectAllStates() {
   scheduleRender();
 }
 
-function syncInspectorUI() {
+export function syncInspectorUI() {
   if (!inspectorPanel || !inspState || !inspTrans || !inspAnn || !inspMulti) return;
   inspState.classList.add('hidden');
   inspTrans.classList.add('hidden');
@@ -371,7 +380,7 @@ function syncDecimalToBinaryOutput(triggerHistory = false) {
   const st = stateMap.get(appState.selectedStateId);
   if (!st || !decInput || !bitsInput || !outputInput) return;
 
-  const result = window.MooreCore.decimalToBinary(decInput.value, bitsInput.value);
+  const result = core.decimalToBinary(decInput.value, bitsInput.value);
   if (!result) return;
 
   bitsInput.value = result.bits;
@@ -387,12 +396,12 @@ function syncBinaryToDecimalInput() {
   const outputInput = document.getElementById('inp-state-output');
   if (!decInput || !bitsInput || !outputInput) return;
 
-  const result = window.MooreCore.binaryToDecimal(outputInput.value);
+  const result = core.binaryToDecimal(outputInput.value);
   decInput.value = result ? result.decimal : '';
   if (result) bitsInput.value = result.bits;
 }
 
-function initInspectorListeners() {
+export function initInspectorListeners() {
   const btnFmtSplit = document.getElementById('btn-fmt-split');
   if (btnFmtSplit) {
     btnFmtSplit.addEventListener('click', () => {

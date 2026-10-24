@@ -3,26 +3,13 @@
  * Parses an exported .moore.json, repairs identifiers, drops dangling references
  * and clamps every field to the ranges used by the editor.
  */
-((root, factory) => {
-  const api = factory(root);
-  if (typeof module !== 'undefined' && module.exports) module.exports = api;
-  root.MooreCore = Object.assign(root.MooreCore || {}, api);
-})(typeof globalThis !== 'undefined' ? globalThis : this, (root) => {
-  'use strict';
 
-  // Required in CommonJS tests; skipped in the browser bundle.
-  if (typeof require === 'function') {
-    try { require('./schema.js'); } catch (error) { /* browser or bundled */ }
-    try { require('./sanitize.js'); } catch (error) { /* browser or bundled */ }
-    try { require('./symbols.js'); } catch (error) { /* browser or bundled */ }
-  }
+import { LIMITS, clamp, cleanBoolean, cleanColor, cleanId, cleanText, isPlainObject } from './sanitize.js';
+import { SCHEMA_VERSION } from './schema.js';
+import { normalizeAlphabet, sortSymbols, symbolsInUse } from './symbols.js';
 
-  const C = root.MooreCore || {};
-  const {
-    LIMITS, cleanText, cleanId, cleanColor, cleanBoolean, clamp, isPlainObject,
-    normalizeAlphabet, symbolsInUse, sortSymbols,
-    SCHEMA_VERSION = 1
-  } = C;
+
+
 
   const CURRENT_SCHEMA_VERSION = Number.isInteger(SCHEMA_VERSION) ? SCHEMA_VERSION : 1;
 
@@ -372,5 +359,4 @@
     };
   }
 
-  return { parseProjectFile };
-});
+  export { parseProjectFile };

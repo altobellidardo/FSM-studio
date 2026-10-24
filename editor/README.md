@@ -7,9 +7,11 @@ Modular version of the Moore machine diagram editor. The original
 
 ```
 editor/
-  index.html          Main document (UI markup)
+  index.html          Main document (UI markup + module entry)
   css/styles.css      Editor styles
+  js/main.js          Browser entry: loads the core API, app and features
   js/core/            Pure logic, testable without a browser
+    index.js          Public core surface (re-exports every core module)
     sanitize.js       Escaping, text/id/color/number sanitizers
     schema.js         Shared APP_VERSION / SCHEMA_VERSION constants
     symbols.js        Label/symbol parser: ranges, natural order, Σ helpers
@@ -17,6 +19,12 @@ editor/
     serialize.js      Versioned project serializer
     validator.js      Moore structural validator
     simulator.js      Word simulator and trace builder
+    minimizer.js      Partition-refinement Moore minimizer
+    binary.js         Decimal <-> binary conversion for the inspector
+  js/state/           appState, persistence and undo/redo history
+  js/diagram/         Geometry, guides, SVG renderer and minimap
+  js/ui/              Shared DOM helpers, inspector, modals, export, color picker
+  js/interaction/     Pointer, context menu and keyboard shortcuts
   js/app.js           Editor core extracted from v3.4
   js/features.js      Import, validator/simulator UI, batch annotations, Ctrl+S
   scripts/            Build and dev server
@@ -25,21 +33,27 @@ editor/
   dist/               Generated single-file builds (gitignored)
 ```
 
-The core modules use a small UMD wrapper: they attach to `window.MooreCore` in
-the browser and export CommonJS-compatible objects for tests. This keeps the app
-working from `file://` without ES-module CORS restrictions.
+Every file under `js/` is a real ES module: imports name what they use, and
+`js/core/index.js` is the only public core surface. Adding a module means adding
+it to the import graph; nothing depends on `index.html` order any more.
+
+`index.html` loads `js/main.js` with `type="module"`, so development needs the
+dev server (`bun run dev`): browsers block ES modules from `file://` by CORS.
+The generated `dist/*.html` files are bundled into a single IIFE and keep
+working when opened directly from disk.
 
 ## Commands
 
 ```bash
 cd editor
-bun install          # no dependencies today, but keeps the workflow explicit
-bun run dev          # http://localhost:4173
+bun install          # installs Biome (the only dev dependency)
+bun run dev          # http://localhost:4173 (required: ES modules need HTTP)
 bun run build        # readable + minified + offline builds
+bun run lint         # Biome: undeclared vars, unused code, suspicious patterns
 bun test             # pure core unit tests
 bun run test:e2e     # Edge headless against the minified build
 bun run test:offline # Edge headless against the offline build
-bun run verify       # build + unit + both browser suites
+bun run verify       # lint + build + unit + both browser suites
 ```
 
 `bun run build` produces three single-file versions:

@@ -2,20 +2,7 @@
  * Moore machine state minimizer (Hopcroft / Moore partition refinement algorithm).
  * Pure domain logic: never mutates the original project, never touches the DOM.
  */
-((root, factory) => {
-  const api = factory(root);
-  if (typeof module !== 'undefined' && module.exports) module.exports = api;
-  root.MooreCore = Object.assign(root.MooreCore || {}, api);
-})(typeof globalThis !== 'undefined' ? globalThis : this, (root) => {
-  'use strict';
-
-  // Required in CommonJS tests; skipped in the browser bundle.
-  if (typeof require === 'function') {
-    try { require('./symbols.js'); } catch (error) { /* browser or bundled */ }
-  }
-
-  const C = root.MooreCore || {};
-  const { expandSymbols, labelOf, normalizeAlphabet, sortSymbols } = C;
+import { expandSymbols, labelOf, normalizeAlphabet, sortSymbols } from './symbols.js';
 
   /**
    * Minimizes a Moore machine by partition refinement:
@@ -351,7 +338,6 @@
     };
   }
 
-  return {
+  export {
     minimizeMoore
   };
-});

@@ -8,10 +8,19 @@
  * Loaded as a classic script after app.js so it can use the editor's
  * existing globals without turning the whole app into an ES module.
  */
-(() => {
-  'use strict';
-
-  const core = window.MooreCore || {};
+import * as core from './core/index.js';
+import { escapeHtml } from './core/sanitize.js';
+import { geometryCache } from './diagram/geometry.js';
+import { renderAll, scheduleRender, updateViewportTransform } from './diagram/renderer.js';
+import { syncTabletModeUI } from './interaction/pointer.js';
+import { beginHistoryTransaction, commitHistoryTransaction, pushHistoryStep } from './state/history.js';
+import { appState, rebuildStateMap, stateMap } from './state/model.js';
+import { autoSaveToStorage, drafts, flushDraft, persistDrafts } from './state/storage.js';
+import { cpBind, cpHandlers } from './ui/color-picker.js';
+import { $, hideModal, showModal, toast } from './ui/dom.js';
+import { buildExportSvgClone, calculateDiagramBounds, closeExportPreview, openExportPreview } from './ui/export.js';
+import { clearSelection, selectAnnotation, selectState, selectTransition, syncInspectorUI, toggleAnnotation, toggleState } from './ui/inspector.js';
+import { closeTableModal, createDraft, deleteSavedView, exitPresentationMode, fitDiagramToScreen, goToPresentationIndex, moveSavedView, openPresentationMode, openSearchModal, openTableModal, renameSavedView, renderSearchResults, saveCurrentView, updatePresentationChrome } from './ui/modals.js';
 
   let lastSimulation = null;
   let highlightActive = false;
@@ -35,7 +44,7 @@
   function currentDraft() {
     try {
       return drafts && drafts.items ? drafts.items[drafts.currentId] : null;
-    } catch (error) {
+    } catch {
       return null;
     }
   }
@@ -43,7 +52,7 @@
   function selectedAnnotations() {
     try {
       return appState.annotations.filter(annotation => appState.selAnnIds.has(annotation.id));
-    } catch (error) {
+    } catch {
       return [];
     }
   }
@@ -943,4 +952,3 @@
       updatePresentationChrome
     };
   }
-})();

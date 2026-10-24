@@ -1,10 +1,15 @@
 /*
  * MooreStudio - RAF-Based Incremental SVG Rendering Engine
  */
+import { appState, stateMap } from '../state/model.js';
+import { syncInspectorUI } from '../ui/inspector.js';
+import { HEX_RE, annotationsBackLayer, annotationsFrontLayer, computeTransitionGeometry, ensureArrowMarker, exporting, fillInk, getCollapsedGroupPillBounds, getGroupMemberStates, gridTransformLayer, handlesLayer, hexToRgb, infiniteGridRect, ink, isDark, isStateInCollapsedGroup, statesLayer, transitionsLayer, viewport } from './geometry.js';
+import { renderSmartGuides } from './guides.js';
+import { renderMinimap } from './minimap.js';
 
 let renderScheduled = false;
 
-function scheduleRender() {
+export function scheduleRender() {
   if (renderScheduled) return;
   renderScheduled = true;
   requestAnimationFrame(() => {
@@ -13,7 +18,7 @@ function scheduleRender() {
   });
 }
 
-function updateViewportTransform() {
+export function updateViewportTransform() {
   const { x, y, scale } = appState.view;
   if (viewport) viewport.setAttribute('transform', `translate(${x}, ${y}) scale(${scale})`);
   if (gridTransformLayer) gridTransformLayer.setAttribute('transform', `translate(${x}, ${y}) scale(${scale})`);
@@ -22,7 +27,7 @@ function updateViewportTransform() {
   if (typeof renderMinimap === 'function') renderMinimap();
 }
 
-function applyGridMode() {
+export function applyGridMode() {
   if (!infiniteGridRect) return;
   const icon = document.getElementById('icon-grid-cycle');
   const btn = document.getElementById('btn-grid-cycle');
@@ -47,7 +52,7 @@ function applyGridMode() {
   }
 }
 
-function renderAll() {
+export function renderAll() {
   updateViewportTransform();
   renderAnnotations();
   renderTransitions();

@@ -1,6 +1,10 @@
 /*
  * MooreStudio - Minimap Rendering, Pan Navigation & Live Resizing
  */
+import { appState } from '../state/model.js';
+import { showToast } from '../ui/dom.js';
+import { getCollapsedGroupPillBounds, isStateInCollapsedGroup, screenToWorld, svg } from './geometry.js';
+import { updateViewportTransform } from './renderer.js';
 
 const minimapPanel = document.getElementById('minimap-panel');
 const minimapSvg = document.getElementById('minimap-svg');
@@ -8,7 +12,7 @@ const minimapContent = document.getElementById('minimap-content');
 const minimapViewportRect = document.getElementById('minimap-viewport-rect');
 let minimapTransform = { scale: 0.1, offsetX: 0, offsetY: 0, minX: 0, minY: 0, sceneW: 1000, sceneH: 800 };
 
-function renderMinimap() {
+export function renderMinimap() {
   if (!minimapPanel || !minimapSvg || !minimapContent || !minimapViewportRect) return;
   if (!appState.minimapVisible || minimapPanel.classList.contains('hidden')) return;
   minimapContent.innerHTML = '';

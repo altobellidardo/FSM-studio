@@ -1,10 +1,17 @@
 /*
  * MooreStudio - Smart Alignment Guides & Magnetic Snapping Engine
  */
+import { appState } from '../state/model.js';
+import { getCollapsedGroupPillBounds, isStateInCollapsedGroup, smartGuidesLayer } from './geometry.js';
 
-let activeGuides = [];
+export let activeGuides = [];
 
-function computeSmartGuides(targetId, currentX, currentY, halfW, halfH) {
+/** Only the declaring module may reassign a live binding. */
+export function setActiveGuides(value) {
+  activeGuides = value;
+}
+
+export function computeSmartGuides(targetId, currentX, currentY, halfW, halfH) {
   if (!appState.smartGuides) return { snappedX: currentX, snappedY: currentY, guides: [] };
   const threshold = 6;
   let snappedX = currentX;
@@ -90,7 +97,7 @@ function computeSmartGuides(targetId, currentX, currentY, halfW, halfH) {
   return { snappedX, snappedY, guides };
 }
 
-function renderSmartGuides() {
+export function renderSmartGuides() {
   if (!smartGuidesLayer) return;
   smartGuidesLayer.innerHTML = '';
   if (!appState.smartGuides || activeGuides.length === 0) return;
@@ -113,7 +120,7 @@ function renderSmartGuides() {
   });
 }
 
-function updateSmartGuidesBtn() {
+export function updateSmartGuidesBtn() {
   const btn = document.getElementById('btn-smart-guides');
   if (!btn) return;
   if (appState.smartGuides) {

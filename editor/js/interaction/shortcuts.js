@@ -1,6 +1,18 @@
 /*
  * MooreStudio - Keyboard Shortcuts, Clipboard, Modes & Global Hotkeys
  */
+import { geometryCache, svg } from '../diagram/geometry.js';
+import { updateSmartGuidesBtn } from '../diagram/guides.js';
+import { applyGridMode, scheduleRender, updateViewportTransform } from '../diagram/renderer.js';
+import { pushHistoryStep, redo, renderHistoryTimeline, undo } from '../state/history.js';
+import { appState, rebuildStateMap, uid } from '../state/model.js';
+import { autoSaveToStorage } from '../state/storage.js';
+import { closeColorPicker } from '../ui/color-picker.js';
+import { showToast } from '../ui/dom.js';
+import { closeExportPreview } from '../ui/export.js';
+import { clearSelection, deleteSelectedElements, selectAllStates } from '../ui/inspector.js';
+import { closeConfirmModal, closeProject, closeSearchModal, closeTableModal, closeViewsModal, currentPresentationView, deleteSavedView, exitPresentationMode, fitDiagramToScreen, goToPresentationIndex, openPresentationMode, openSearchModal, togglePresentationFullscreen } from '../ui/modals.js';
+import { closeContextMenu } from './context-menu.js';
 
 let clipboardData = null;
 let pasteCount = 0;
@@ -54,7 +66,7 @@ function pasteClipboard() {
   showToast('Pegado');
 }
 
-function setMode(newMode) {
+export function setMode(newMode) {
   appState.mode = newMode;
   document.querySelectorAll('.mode-btn').forEach(btn => {
     const isCurrent = btn.dataset.mode === newMode;
@@ -95,7 +107,7 @@ function zoomAtCenter(factor) {
   zoomAtScreenPoint(factor, rect.left + rect.width / 2, rect.top + rect.height / 2);
 }
 
-function initShortcutsUI() {
+export function initShortcutsUI() {
   const btnCopy = document.getElementById('btn-copy');
   if (btnCopy) btnCopy.addEventListener('click', copySelection);
 
@@ -149,7 +161,7 @@ function initShortcutsUI() {
   if (btnTheme) {
     btnTheme.addEventListener('click', () => {
       const isDarkTheme = document.documentElement.classList.toggle('dark');
-      try { localStorage.setItem('moore_studio_theme', isDarkTheme ? 'dark' : 'light'); } catch (e) {}
+      try { localStorage.setItem('moore_studio_theme', isDarkTheme ? 'dark' : 'light'); } catch {}
       renderHistoryTimeline();
       scheduleRender();
     });

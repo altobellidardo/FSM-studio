@@ -8,14 +8,13 @@
  *
  * Loaded before every other module that renders UI.
  */
-
-const $ = id => document.getElementById(id);
+export const $ = id => document.getElementById(id);
 
 /**
  * Shows a short-lived message in the bottom toast.
  * No-op when the toast markup is absent.
  */
-function showToast(message) {
+export function showToast(message) {
   const toast = document.getElementById('toast');
   const toastMsg = document.getElementById('toast-msg');
   if (!toast || !toastMsg) return;
@@ -30,14 +29,14 @@ function showToast(message) {
 }
 
 /** Same intent as showToast; kept as the short name used by the UI modules. */
-function toast(message) {
+export function toast(message) {
   showToast(message);
 }
 
 /**
  * Reveals a modal container that is hidden through Tailwind's `hidden` class.
  */
-function showModal(element) {
+export function showModal(element) {
   if (!element) return;
   element.classList.remove('hidden');
   element.classList.add('flex');
@@ -46,7 +45,7 @@ function showModal(element) {
   }
 }
 
-function hideModal(element) {
+export function hideModal(element) {
   if (!element) return;
   element.classList.add('hidden');
   element.classList.remove('flex');

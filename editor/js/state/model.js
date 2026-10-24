@@ -1,43 +1,37 @@
 /*
  * MooreStudio - Application State Model & Swatches
  */
+import * as core from '../core/index.js';
 
-const FILL_SWATCHES = [
+export const FILL_SWATCHES = [
   '#FFFFFF', '#F8FAFC', '#EFF6FF', '#EEF2FF', '#F0FDF4',
   '#FEFCE8', '#FFF7ED', '#FEF2F2', '#FDF4FF', '#F0FDFA'
 ];
-const STROKE_AND_ARROW_SWATCHES = [
+export const STROKE_AND_ARROW_SWATCHES = [
   '#0F172A', '#334155', '#2563EB', '#4F46E5', '#7C3AED',
   '#DB2777', '#DC2626', '#EA580C', '#16A34A', '#0D9488'
 ];
 const FAV_COLORS_KEY = 'moore_studio_fav_colors';
 
-function getFavoriteColors() {
+export function getFavoriteColors() {
   try {
     const list = JSON.parse(localStorage.getItem(FAV_COLORS_KEY));
     return Array.isArray(list) ? list : [];
-  } catch (e) {
+  } catch {
     return [];
   }
 }
 
-function saveFavoriteColors(list) {
+export function saveFavoriteColors(list) {
   try {
     localStorage.setItem(FAV_COLORS_KEY, JSON.stringify(list));
-  } catch (e) {}
+  } catch {}
 }
 
-const escapeHtml = (window.MooreCore && window.MooreCore.escapeHtml)
-  ? window.MooreCore.escapeHtml
-  : value => String(value === undefined || value === null ? '' : value)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
+export const escapeHtml = core.escapeHtml;
 
 function coreSymbols() {
-  return window.MooreCore || {};
+  return core;
 }
 
 function normalizeAlphabetList(value, transitions) {
@@ -50,11 +44,11 @@ function normalizeAlphabetList(value, transitions) {
   return sortSymbols(symbolsInUse({ transitions: Array.isArray(transitions) ? transitions : [] }));
 }
 
-function uid(prefix = 'id') {
+export function uid(prefix = 'id') {
   return `${prefix}_${Math.random().toString(36).substr(2, 9)}`;
 }
 
-const appState = {
+export const appState = {
   mode: 'select', // 'select' | 'add-state' | 'connect' | 'pan'
   snapToGrid: true,
   gridSize: 25,
@@ -91,13 +85,13 @@ const appState = {
   alphabet: []
 };
 
-const stateMap = new Map();
-function rebuildStateMap() {
+export const stateMap = new Map();
+export function rebuildStateMap() {
   stateMap.clear();
   appState.states.forEach(s => { stateMap.set(s.id, s); });
 }
 
-function normalizeProjectData(states = [], transitions = [], annotations = [], savedViews = [], alphabet = null) {
+export function normalizeProjectData(states = [], transitions = [], annotations = [], savedViews = [], alphabet = null) {
   const normStates = (states || []).map((s, idx) => ({
     id: s.id || uid('st'),
     name: s.name !== undefined ? String(s.name) : `q${idx}`,

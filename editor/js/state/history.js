@@ -1,8 +1,15 @@
 /*
  * MooreStudio - Atomic Transactions & History Engine
  */
+import { escapeHtml } from '../core/sanitize.js';
+import { renderAll } from '../diagram/renderer.js';
+import { renderAlphabetUI } from '../ui/alphabet.js';
+import { showToast } from '../ui/dom.js';
+import { clearSelection } from '../ui/inspector.js';
+import { appState, normalizeProjectData, rebuildStateMap, stateMap, uid } from './model.js';
+import { autoSaveToStorage } from './storage.js';
 
-const historyStack = {
+export const historyStack = {
   steps: [],
   currentIndex: -1,
   maxSize: 45
@@ -10,7 +17,7 @@ const historyStack = {
 
 let activeTransaction = null;
 
-function beginHistoryTransaction(actionName) {
+export function beginHistoryTransaction(actionName) {
   if (activeTransaction) return;
   activeTransaction = {
     name: actionName,
@@ -18,7 +25,7 @@ function beginHistoryTransaction(actionName) {
   };
 }
 
-function commitHistoryTransaction(actionNameOverride) {
+export function commitHistoryTransaction(actionNameOverride) {
   if (!activeTransaction) return;
   const snapAfter = takeStateSnapshot();
   if (snapAfter === activeTransaction.snapshotBefore) {
@@ -30,7 +37,7 @@ function commitHistoryTransaction(actionNameOverride) {
   activeTransaction = null;
 }
 
-function abortHistoryTransaction() {
+export function abortHistoryTransaction() {
   activeTransaction = null;
 }
 
@@ -85,7 +92,7 @@ function generateMiniSvgThumb() {
   return svgParts.join('');
 }
 
-function pushHistoryStep(actionName, explicitSnapshot) {
+export function pushHistoryStep(actionName, explicitSnapshot) {
   const snap = explicitSnapshot || takeStateSnapshot();
   if (historyStack.currentIndex < historyStack.steps.length - 1) {
     historyStack.steps = historyStack.steps.slice(0, historyStack.currentIndex + 1);
@@ -140,12 +147,12 @@ function jumpToHistoryIndex(index, isUndoRedoMode = null) {
   }
 }
 
-function undo() {
+export function undo() {
   if (historyStack.currentIndex <= 0) return;
   jumpToHistoryIndex(historyStack.currentIndex - 1, 'undo');
 }
 
-function redo() {
+export function redo() {
   if (historyStack.currentIndex >= historyStack.steps.length - 1) return;
   jumpToHistoryIndex(historyStack.currentIndex + 1, 'redo');
 }
@@ -175,7 +182,7 @@ function toggleHistoryDrawer() {
   if (appState.historyDrawerOpen) renderHistoryTimeline();
 }
 
-function renderHistoryTimeline() {
+export function renderHistoryTimeline() {
   const historyTrack = document.getElementById('history-timeline-track');
   const stepCount = document.getElementById('history-step-count');
   if (!appState.historyDrawerOpen || !historyTrack) return;
@@ -197,7 +204,7 @@ function renderHistoryTimeline() {
   }).join('');
 }
 
-function initHistoryUI() {
+export function initHistoryUI() {
   const btnUndo = document.getElementById('btn-undo');
   if (btnUndo) btnUndo.addEventListener('click', undo);
 

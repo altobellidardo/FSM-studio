@@ -1,12 +1,17 @@
 /*
  * MooreStudio - Diagram Export Engine (PNG, SVG, PDF) & Preview Modal
  */
+import * as core from '../core/index.js';
+import { computeTransitionGeometry, exporting, getCollapsedGroupPillBounds, isStateInCollapsedGroup, setExporting, svgDefs } from '../diagram/geometry.js';
+import { renderAll } from '../diagram/renderer.js';
+import { appState } from '../state/model.js';
+import { showToast } from './dom.js';
 
 let currentExportFmt = 'png-white';
 let exportPreviewBlobUrl = null;
 const exportPreviewModal = document.getElementById('export-preview-modal');
 
-function calculateDiagramBounds() {
+export function calculateDiagramBounds() {
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
 
   // 1. States + Initial Arrow
@@ -79,12 +84,12 @@ function calculateDiagramBounds() {
   return { minX, minY, maxX, maxY, width, height };
 }
 
-function buildExportSvgClone({ transparent = false } = {}) {
+export function buildExportSvgClone({ transparent = false } = {}) {
   const bounds = calculateDiagramBounds();
   const { minX, minY, width, height } = bounds;
 
   const wasExporting = exporting;
-  exporting = true;
+  setExporting(true);
   renderAll();
 
   const backAnnClone = document.getElementById('annotations-back-layer').cloneNode(true);
@@ -92,7 +97,7 @@ function buildExportSvgClone({ transparent = false } = {}) {
   const statesClone = document.getElementById('states-layer').cloneNode(true);
   const frontAnnClone = document.getElementById('annotations-front-layer').cloneNode(true);
 
-  exporting = wasExporting;
+  setExporting(wasExporting);
   renderAll();
 
   const bgRect = transparent ? '' : `<rect width="100%" height="100%" fill="#FFFFFF" />`;
@@ -238,7 +243,7 @@ function updateExportPreview() {
   }
 }
 
-function openExportPreview(fmt = 'png-white') {
+export function openExportPreview(fmt = 'png-white') {
   if (appState.states.length === 0 && appState.annotations.length === 0) {
     showToast('El lienzo está vacío');
     return;
@@ -251,7 +256,7 @@ function openExportPreview(fmt = 'png-white') {
   updateExportPreview();
 }
 
-function closeExportPreview() {
+export function closeExportPreview() {
   if (exportPreviewModal) {
     exportPreviewModal.classList.add('hidden');
     exportPreviewModal.classList.remove('flex');
@@ -262,7 +267,7 @@ function closeExportPreview() {
   }
 }
 
-function initExportUI() {
+export function initExportUI() {
   const btnExportMenu = document.getElementById('btn-export-menu');
   const exportDropdown = document.getElementById('export-dropdown');
 
@@ -282,7 +287,7 @@ function initExportUI() {
         closeExportDropdown();
 
         if (fmt === 'json') {
-          const dataStr = window.MooreCore.serializeProjectText({
+          const dataStr = core.serializeProjectText({
             states: appState.states,
             transitions: appState.transitions,
             annotations: appState.annotations,

@@ -1,14 +1,7 @@
 /*
  * MooreStudio core sanitizers.
  * Pure, dependency-free helpers shared by the browser app, import pipeline and tests.
- * This file is written as a classic script so it also works from file:// without CORS issues.
  */
-((root, factory) => {
-  const api = factory();
-  if (typeof module !== 'undefined' && module.exports) module.exports = api;
-  root.MooreCore = Object.assign(root.MooreCore || {}, api);
-})(typeof globalThis !== 'undefined' ? globalThis : this, () => {
-  'use strict';
 
   const LIMITS = Object.freeze({
     fileBytes: 20 * 1024 * 1024,
@@ -86,7 +79,7 @@
     return !!fallback;
   }
 
-  return {
+  export {
     LIMITS,
     escapeHtml,
     cleanText,
@@ -97,4 +90,3 @@
     cleanBoolean,
     isPlainObject
   };
-});

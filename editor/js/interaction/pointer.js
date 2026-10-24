@@ -1,6 +1,15 @@
 /*
  * MooreStudio - Multi-Touch, Mouse & Pointer Interaction Engine (Atomic & RAF)
  */
+import { computeTransitionGeometry, geometryCache, getCollapsedGroupPillBounds, getGroupMemberStates, isPointInsideBox, screenToWorld, snapValue, svg, tempConnectionLayer } from '../diagram/geometry.js';
+import { computeSmartGuides, renderSmartGuides, setActiveGuides } from '../diagram/guides.js';
+import { scheduleRender, updateViewportTransform } from '../diagram/renderer.js';
+import { abortHistoryTransaction, beginHistoryTransaction, commitHistoryTransaction, pushHistoryStep } from '../state/history.js';
+import { appState, stateMap } from '../state/model.js';
+import { applyEyedropperHex, closeColorPicker, stopCanvasEyedropper } from '../ui/color-picker.js';
+import { clearSelection, selectAnnotation, selectState, selectTransition, toggleAnnotation, toggleState, toggleTransition } from '../ui/inspector.js';
+import { createNewStateAt, handleConnectStateTap, openAnnotationInlineEditor, openGroupTitleInlineEditor, openLabelEditor, toggleGroupFold } from '../ui/modals.js';
+import { closeContextMenu, openContextMenu } from './context-menu.js';
 
 const DRAG_THRESHOLD_PX = 5;
 const DRAG_THRESHOLD_ACTIONS = new Set([
@@ -8,7 +17,7 @@ const DRAG_THRESHOLD_ACTIONS = new Set([
   'label-drag', 'curve-handle', 'marquee'
 ]);
 
-function isTabletDevice() {
+export function isTabletDevice() {
   if (appState.tabletModeOverride !== undefined) return appState.tabletModeOverride;
   const hasTouch = (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0) || ('ontouchstart' in window);
   if (!hasTouch) return false;
@@ -21,7 +30,7 @@ function isTabletDevice() {
   return isIPad || isAndroidTablet || isTabletUA || (hasTouch && isCoarse && minDim >= 600);
 }
 
-function syncTabletModeUI() {
+export function syncTabletModeUI() {
   const btn = document.getElementById('btn-tablet-mode');
   const sep = document.getElementById('sep-tablet-mode');
   const hasTouch = (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0) || ('ontouchstart' in window);
@@ -443,7 +452,7 @@ function onPointerMove(e) {
 
     const sr = st.r || 38;
     const { snappedX, snappedY, guides } = computeSmartGuides(st.id, nx, ny, sr, sr);
-    activeGuides = guides;
+    setActiveGuides(guides);
 
     nx = snapValue(snappedX);
     ny = snapValue(snappedY);
@@ -471,7 +480,7 @@ function onPointerMove(e) {
     const aw = bounds.w;
     const ah = bounds.h;
     const { snappedX, snappedY, guides } = computeSmartGuides(ann.id, nx + aw / 2, ny + ah / 2, aw / 2, ah / 2);
-    activeGuides = guides;
+    setActiveGuides(guides);
 
     nx = snapValue(snappedX - aw / 2);
     ny = snapValue(snappedY - ah / 2);
@@ -591,7 +600,7 @@ function onPointerMove(e) {
 
 function onPointerUp(e) {
   activePointers.delete(e.pointerId);
-  activeGuides = [];
+  setActiveGuides([]);
   renderSmartGuides();
 
   if (activePointers.size < 2) {

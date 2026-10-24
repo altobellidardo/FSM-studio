@@ -1,9 +1,14 @@
 /*
  * MooreStudio - Custom Color Picker (HSV Pad, Hue Bar, Favorites & Eyedropper)
  */
+import { HEX_RE, hexToRgb, rgbToHex } from '../diagram/geometry.js';
+import { scheduleRender } from '../diagram/renderer.js';
+import { pushHistoryStep } from '../state/history.js';
+import { FILL_SWATCHES, STROKE_AND_ARROW_SWATCHES, appState, getFavoriteColors, saveFavoriteColors, stateMap } from '../state/model.js';
+import { showToast } from './dom.js';
 
 let cp = null;
-const cpHandlers = {};
+export const cpHandlers = {};
 const cpHistoryNames = {};
 const cpEl = document.getElementById('cp');
 const cpSv = document.getElementById('cp-sv');
@@ -32,14 +37,14 @@ function hsvToHex(hh, s, v) {
   return rgbToHex(f(5), f(3), f(1));
 }
 
-function cpSet(id, hex) {
+export function cpSet(id, hex) {
   const b = document.getElementById(id);
   if (!b) return;
   b.dataset.cp = hex;
   b.style.backgroundColor = hex;
 }
 
-function cpBind(id, onInput, historyName) {
+export function cpBind(id, onInput, historyName) {
   cpHandlers[id] = onInput;
   if (historyName) cpHistoryNames[id] = historyName;
   const el = document.getElementById(id);
@@ -52,7 +57,7 @@ function cpBind(id, onInput, historyName) {
 }
 
 function getRecents() {
-  try { return JSON.parse(localStorage.getItem('moore_studio_recent_colors')) || []; } catch (e) { return []; }
+  try { return JSON.parse(localStorage.getItem('moore_studio_recent_colors')) || []; } catch { return []; }
 }
 
 function cpSwatches(container, colors) {
@@ -131,7 +136,7 @@ function cpDrag(el, fn) {
     el.removeEventListener('lostpointercapture', end);
     try {
       if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
-    } catch (error) { /* capture already released */ }
+    } catch { /* capture already released */ }
   };
 
   el.addEventListener('pointerdown', e => {
@@ -139,7 +144,7 @@ function cpDrag(el, fn) {
     e.stopPropagation();
     e.preventDefault();
     activePointerId = e.pointerId;
-    try { el.setPointerCapture(e.pointerId); } catch (error) { /* fallback */ }
+    try { el.setPointerCapture(e.pointerId); } catch { /* fallback */ }
     update(e);
     el.addEventListener('pointermove', update, { passive: false });
     el.addEventListener('pointerup', end);
@@ -221,13 +226,13 @@ function openColorPicker(id) {
   cpRender();
 }
 
-function closeColorPicker() {
+export function closeColorPicker() {
   if (!cp) return;
   stopCanvasEyedropper();
   if (cp.changed) {
     pushHistoryStep(cp.historyName || 'Cambiar color');
     const hex = hsvToHex(cp.h, cp.s, cp.v);
-    try { localStorage.setItem('moore_studio_recent_colors', JSON.stringify([hex, ...getRecents().filter(c => c !== hex)].slice(0, 8))); } catch (e) {}
+    try { localStorage.setItem('moore_studio_recent_colors', JSON.stringify([hex, ...getRecents().filter(c => c !== hex)].slice(0, 8))); } catch {}
   }
   cp = null;
   if (cpEl) cpEl.classList.add('hidden');
@@ -248,7 +253,7 @@ function startCanvasEyedropper() {
   }
 }
 
-function stopCanvasEyedropper() {
+export function stopCanvasEyedropper() {
   appState.eyedropperActive = false;
   document.body.classList.remove('eyedropper-active');
   const banner = document.getElementById('eyedropper-banner');
@@ -272,14 +277,14 @@ if (cpEyedropper) {
         if (result && result.sRGBHex) {
           applyEyedropperHex(result.sRGBHex);
         }
-      } catch (err) {}
+      } catch {}
     } else {
       startCanvasEyedropper();
     }
   });
 }
 
-function applyEyedropperHex(hex) {
+export function applyEyedropperHex(hex) {
   stopCanvasEyedropper();
   if (!cp || !HEX_RE.test(hex)) return;
   const [a, s, v] = rgbToHsv(...hexToRgb(hex));
@@ -288,7 +293,7 @@ function applyEyedropperHex(hex) {
   showToast(`Color ${hex.toUpperCase()} aplicado`);
 }
 
-function initColorPickerButtons() {
+export function initColorPickerButtons() {
   cpBind('col-state-fill', hex => {
     const st = stateMap.get(appState.selectedStateId);
     if (st) { st.fill = hex; scheduleRender(); }

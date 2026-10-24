@@ -2,20 +2,7 @@
  * Moore machine structural validator.
  * Pure function: never mutates the project, never touches the DOM.
  */
-((root, factory) => {
-  const api = factory(root);
-  if (typeof module !== 'undefined' && module.exports) module.exports = api;
-  root.MooreCore = Object.assign(root.MooreCore || {}, api);
-})(typeof globalThis !== 'undefined' ? globalThis : this, (root) => {
-  'use strict';
-
-  // Required in CommonJS tests; skipped in the browser bundle.
-  if (typeof require === 'function') {
-    try { require('./symbols.js'); } catch (error) { /* browser or bundled */ }
-  }
-
-  const C = root.MooreCore || {};
-  const { expandSymbols, labelOf, normalizeAlphabet, sortSymbols, symbolsInUse } = C;
+import { expandSymbols, labelOf, normalizeAlphabet, sortSymbols, symbolsInUse } from './symbols.js';
 
   function validateMoore(project) {
     const states = Array.isArray(project && project.states) ? project.states : [];
@@ -254,5 +241,4 @@
     return value && value.id !== undefined ? String(value.id) : '?';
   }
 
-  return { validateMoore };
-});
+  export { validateMoore };

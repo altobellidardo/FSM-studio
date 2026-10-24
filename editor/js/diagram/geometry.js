@@ -1,21 +1,22 @@
 /*
  * MooreStudio - Diagram Geometry, Coordinates & Visual Transforms
  */
+import { appState, stateMap } from '../state/model.js';
 
-const svg = document.getElementById('main-svg');
-const viewport = document.getElementById('viewport');
-const gridTransformLayer = document.getElementById('grid-transform-layer');
-const infiniteGridRect = document.getElementById('infinite-grid-rect');
-const annotationsBackLayer = document.getElementById('annotations-back-layer');
-const transitionsLayer = document.getElementById('transitions-layer');
-const tempConnectionLayer = document.getElementById('temp-connection-layer');
-const statesLayer = document.getElementById('states-layer');
-const annotationsFrontLayer = document.getElementById('annotations-front-layer');
-const handlesLayer = document.getElementById('handles-layer');
-const smartGuidesLayer = document.getElementById('smart-guides-layer');
-const svgDefs = document.getElementById('svg-defs');
+export const svg = document.getElementById('main-svg');
+export const viewport = document.getElementById('viewport');
+export const gridTransformLayer = document.getElementById('grid-transform-layer');
+export const infiniteGridRect = document.getElementById('infinite-grid-rect');
+export const annotationsBackLayer = document.getElementById('annotations-back-layer');
+export const transitionsLayer = document.getElementById('transitions-layer');
+export const tempConnectionLayer = document.getElementById('temp-connection-layer');
+export const statesLayer = document.getElementById('states-layer');
+export const annotationsFrontLayer = document.getElementById('annotations-front-layer');
+export const handlesLayer = document.getElementById('handles-layer');
+export const smartGuidesLayer = document.getElementById('smart-guides-layer');
+export const svgDefs = document.getElementById('svg-defs');
 
-function screenToWorld(clientX, clientY) {
+export function screenToWorld(clientX, clientY) {
   const rect = svg.getBoundingClientRect();
   const sx = clientX - rect.left;
   const sy = clientY - rect.top;
@@ -25,7 +26,7 @@ function screenToWorld(clientX, clientY) {
   };
 }
 
-function worldToScreen(wx, wy) {
+export function worldToScreen(wx, wy) {
   const rect = svg.getBoundingClientRect();
   return {
     x: rect.left + appState.view.x + wx * appState.view.scale,
@@ -33,12 +34,12 @@ function worldToScreen(wx, wy) {
   };
 }
 
-function snapValue(val) {
+export function snapValue(val) {
   if (!appState.snapToGrid) return Math.round(val);
   return Math.round(val / appState.gridSize) * appState.gridSize;
 }
 
-function ensureArrowMarker(color) {
+export function ensureArrowMarker(color) {
   const cleanHex = color.replace(/[^a-zA-Z0-9]/g, '');
   const markerId = `arrow_${cleanHex}`;
   if (!document.getElementById(markerId)) {
@@ -60,17 +61,22 @@ function ensureArrowMarker(color) {
   return `url(#${markerId})`;
 }
 
-let exporting = false;
-const HEX_RE = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i;
+export let exporting = false;
 
-function hexToRgb(hex) {
+/** Only the declaring module may reassign a live binding. */
+export function setExporting(value) {
+  exporting = value;
+}
+export const HEX_RE = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i;
+
+export function hexToRgb(hex) {
   let s = String(hex || '#000000').replace('#', '');
   if (s.length === 3) s = s.split('').map(c => c + c).join('');
   const n = parseInt(s, 16) || 0;
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 
-function rgbToHex(r, g, b) {
+export function rgbToHex(r, g, b) {
   return '#' + [r, g, b].map(v => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join('').toUpperCase();
 }
 
@@ -83,23 +89,23 @@ function mixHex(a, b, t) {
   return rgbToHex(...A.map((v, i) => v + (B[i] - v) * t));
 }
 
-function isDark() {
+export function isDark() {
   return !exporting && document.documentElement.classList.contains('dark');
 }
 
-function ink(c) {
+export function ink(c) {
   if (!isDark() || !HEX_RE.test(c)) return c;
   const rgb = hexToRgb(c);
   if (lum(rgb) > 0.45) return c;
   return (Math.max(...rgb) - Math.min(...rgb)) < 45 ? '#E2E8F0' : mixHex(c, '#FFFFFF', 0.55);
 }
 
-function fillInk(c) {
+export function fillInk(c) {
   if (!isDark() || !HEX_RE.test(c)) return c;
   return lum(hexToRgb(c)) > 0.45 ? mixHex(c, '#0F172A', 0.82) : c;
 }
 
-const geometryCache = new Map();
+export const geometryCache = new Map();
 const GEOM_CACHE_MAX = 4000;
 const _geomSet = geometryCache.set.bind(geometryCache);
 geometryCache.set = (k, v) => {
@@ -107,7 +113,7 @@ geometryCache.set = (k, v) => {
   return _geomSet(k, v);
 };
 
-function isPointInsideBox(px, py, box) {
+export function isPointInsideBox(px, py, box) {
   const w = box.width || 220;
   const h = box.height || 160;
   return px >= box.x && px <= box.x + w && py >= box.y && py <= box.y + h;
@@ -122,7 +128,7 @@ function isStateMemberOfGroup(stateId, group) {
   return st ? isPointInsideBox(st.x, st.y, group) : false;
 }
 
-function getGroupMemberStates(group) {
+export function getGroupMemberStates(group) {
   if (!group || group.type !== 'group-box') return [];
   if (Array.isArray(group.memberIds) && group.memberIds.length > 0) {
     return appState.states.filter(s => group.memberIds.includes(s.id));
@@ -143,11 +149,11 @@ function getContainingCollapsedGroup(stateId) {
   return null;
 }
 
-function isStateInCollapsedGroup(stateId) {
+export function isStateInCollapsedGroup(stateId) {
   return getContainingCollapsedGroup(stateId) !== null;
 }
 
-function getCollapsedGroupPillBounds(group) {
+export function getCollapsedGroupPillBounds(group) {
   const containedCount = getGroupMemberStates(group).length;
   const labelText = `📦 ${group.title || 'Subdiagrama'} (${containedCount})`;
   const fs = Math.min(48, Math.max(10, group.fontSize || 12));
@@ -162,7 +168,7 @@ function getCollapsedGroupPillBounds(group) {
   };
 }
 
-function computeTransitionGeometry(t) {
+export function computeTransitionGeometry(t) {
   const gSourceGroup = getContainingCollapsedGroup(t.from);
   const gTargetGroup = getContainingCollapsedGroup(t.to);
 

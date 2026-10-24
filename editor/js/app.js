@@ -1,6 +1,19 @@
 /*
  * MooreStudio - Main Application Bootstrap & Orchestrator
  */
+import { updateSmartGuidesBtn } from './diagram/guides.js';
+import { applyGridMode } from './diagram/renderer.js';
+import { isTabletDevice, syncTabletModeUI } from './interaction/pointer.js';
+import { initShortcutsUI } from './interaction/shortcuts.js';
+import { initHistoryUI } from './state/history.js';
+import { appState } from './state/model.js';
+import { drafts, initIndexedDB, latestDraftId, loadDraftsFromIDB, migrateLocalStorageToIDB } from './state/storage.js';
+import { initAlphabetUI } from './ui/alphabet.js';
+import { initColorPickerButtons } from './ui/color-picker.js';
+import { showToast } from './ui/dom.js';
+import { initExportUI } from './ui/export.js';
+import { initInspectorListeners } from './ui/inspector.js';
+import { initModalsUI, loadSampleMooreMachine, openDraft } from './ui/modals.js';
 
 window.addEventListener('pointerdown', e => {
   if (e.pointerType === 'pen' && !appState.hasPen) {

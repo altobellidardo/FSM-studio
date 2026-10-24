@@ -7,10 +7,14 @@
  *
  * Exposes: initAlphabetUI, renderAlphabetUI, renderTransitionAlphabetPalette
  */
-(() => {
-  'use strict';
-
-  const core = window.MooreCore || {};
+import * as core from '../core/index.js';
+import { geometryCache } from '../diagram/geometry.js';
+import { scheduleRender } from '../diagram/renderer.js';
+import { pushHistoryStep } from '../state/history.js';
+import { appState } from '../state/model.js';
+import { autoSaveToStorage } from '../state/storage.js';
+import { $, hideModal, showModal, toast } from './dom.js';
+import { renderMooreTable } from './modals.js';
 
   const modal = $('alphabet-modal');
   const chipsHost = $('alphabet-chips');
@@ -22,7 +26,7 @@
 
   const DEFAULT_PREVIEW = 'Aceptá rangos inclusivos: 2-9 o a-c. También podés pegar 0,1,2.';
 
-  function alphabet() {
+  export function alphabet() {
     return Array.isArray(appState.alphabet) ? appState.alphabet : [];
   }
 
@@ -98,7 +102,7 @@
     return chip;
   }
 
-  function renderAlphabetUI() {
+  export function renderAlphabetUI() {
     if (badgeEl) badgeEl.textContent = String(alphabet().length);
 
     if (chipsHost) {
@@ -151,7 +155,7 @@
    * Chip palette shown under the transition inspector so a label can be built
    * without typing. Toggling rewrites the label with explicit symbols.
    */
-  function renderTransitionAlphabetPalette() {
+  export function renderTransitionAlphabetPalette() {
     const host = $('trans-alphabet-palette');
     if (!host) return;
 
@@ -294,7 +298,7 @@
     previewEl.textContent = `${parsed.symbols.length} símbolo(s): ${shown}${suffix}`;
   }
 
-  function initAlphabetUI() {
+  export function initAlphabetUI() {
     const openButton = $('btn-open-alphabet');
     if (openButton) {
       openButton.addEventListener('click', () => {
@@ -375,4 +379,3 @@
   window.initAlphabetUI = initAlphabetUI;
   window.renderAlphabetUI = renderAlphabetUI;
   window.renderTransitionAlphabetPalette = renderTransitionAlphabetPalette;
-})();

@@ -2,24 +2,11 @@
  * Project serialization for exported .moore.json files.
  * Keeping this in the core makes the export contract testable without a browser.
  */
-((root, factory) => {
-  const api = factory(root);
-  if (typeof module !== 'undefined' && module.exports) module.exports = api;
-  root.MooreCore = Object.assign(root.MooreCore || {}, api);
-})(typeof globalThis !== 'undefined' ? globalThis : this, (root) => {
-  'use strict';
 
-  // Required in CommonJS tests; skipped in the browser bundle.
-  if (typeof require === 'function') {
-    try { require('./schema.js'); } catch (error) { /* browser or bundled */ }
-  }
+import { APP_VERSION, FORMAT, SCHEMA_VERSION } from './schema.js';
 
-  const C = root.MooreCore || {};
-  const {
-    APP_VERSION = '4.0',
-    SCHEMA_VERSION = 1,
-    FORMAT = 'moorestudio-project'
-  } = C;
+
+
 
   function list(value) {
     return Array.isArray(value) ? value : [];
@@ -55,5 +42,4 @@
     );
   }
 
-  return { serializeProject, serializeProjectText };
-});
+  export { serializeProject, serializeProjectText };

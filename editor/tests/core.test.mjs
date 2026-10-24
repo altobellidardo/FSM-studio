@@ -1,22 +1,12 @@
 import { test, expect, describe } from 'bun:test';
-import { createRequire } from 'node:module';
-
-const require = createRequire(import.meta.url);
-const {
-  LIMITS,
-  escapeHtml,
-  cleanText,
-  cleanId,
-  cleanColor,
-  clamp
-} = require('../js/core/sanitize.js');
-const { parseProjectFile } = require('../js/core/import.js');
-const { APP_VERSION, SCHEMA_VERSION } = require('../js/core/schema.js');
-const { serializeProject, serializeProjectText } = require('../js/core/serialize.js');
-const { validateMoore } = require('../js/core/validator.js');
-const { simulateMoore, tokenizeWord } = require('../js/core/simulator.js');
-const { minimizeMoore } = require('../js/core/minimizer.js');
-const {
+import { LIMITS, escapeHtml, cleanText, cleanId, cleanColor, clamp } from '../js/core/sanitize.js';
+import { parseProjectFile } from '../js/core/import.js';
+import { APP_VERSION, SCHEMA_VERSION } from '../js/core/schema.js';
+import { serializeProject, serializeProjectText } from '../js/core/serialize.js';
+import { validateMoore } from '../js/core/validator.js';
+import { simulateMoore, tokenizeWord } from '../js/core/simulator.js';
+import { minimizeMoore } from '../js/core/minimizer.js';
+import {
   expandSymbols,
   parseLabel,
   splitLabel,
@@ -27,7 +17,7 @@ const {
   alphabetOf,
   undeclaredSymbols,
   MAX_RANGE_SPAN
-} = require('../js/core/symbols.js');
+} from '../js/core/symbols.js';
 
 function project(overrides = {}) {
   return {

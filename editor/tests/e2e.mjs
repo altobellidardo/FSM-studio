@@ -49,7 +49,7 @@ async function waitForDebugger() {
     try {
       const response = await fetch(`http://127.0.0.1:${DEBUG_PORT}/json/version`);
       if (response.ok) return;
-    } catch (error) { /* still starting */ }
+    } catch { /* still starting */ }
     await sleep(200);
   }
   throw new Error('Edge DevTools endpoint did not start');
@@ -104,7 +104,7 @@ class CDP {
   }
 
   close() {
-    try { this.ws.close(); } catch (error) { /* ignore */ }
+    try { this.ws.close(); } catch { /* ignore */ }
   }
 }
 
@@ -177,7 +177,7 @@ try {
     try {
       ready = await cdp.evaluate('window.__mooreReady === true');
       if (ready) break;
-    } catch (error) { /* page still loading */ }
+    } catch { /* page still loading */ }
     await sleep(200);
   }
   assert(ready, 'MooreStudio did not finish booting');
@@ -1134,10 +1134,14 @@ try {
   }
 } catch (error) {
   console.error('\nE2E failed:', error.message);
+  if (cdp && cdp.exceptions.length) {
+    console.error('Page exceptions:');
+    for (const exception of cdp.exceptions) console.error(' -', exception);
+  }
   process.exitCode = 1;
 } finally {
   if (cdp) cdp.close();
-  try { edge.kill(); } catch (error) { /* ignore */ }
+  try { edge.kill(); } catch { /* ignore */ }
   await sleep(300);
-  try { await rm(userDataDir, { recursive: true, force: true }); } catch (error) { /* Windows may keep locks */ }
+  try { await rm(userDataDir, { recursive: true, force: true }); } catch { /* Windows may keep locks */ }
 }
