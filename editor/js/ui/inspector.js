@@ -2,6 +2,7 @@
  * MooreStudio - Selection & Inspector Panel Bindings
  */
 import * as core from '../core/index.js';
+import { countSelection, describeSelection, diffSelection, formatNameList, mixedValue } from '../core/selection.js';
 import { geometryCache, getGroupMemberStates, isPointInsideBox } from '../diagram/geometry.js';
 import { renderAll, scheduleRender } from '../diagram/renderer.js';
 import { pushHistoryStep } from '../state/history.js';
@@ -132,7 +133,8 @@ export function syncInspectorUI() {
   inspMulti.classList.add('hidden');
   if (typeof renderTransitionAlphabetPalette === 'function') renderTransitionAlphabetPalette();
 
-  const totalSelected = appState.selIds.size + appState.selTransIds.size + appState.selAnnIds.size;
+  const selectionCounts = countSelection(appState.selIds, appState.selTransIds, appState.selAnnIds);
+  const totalSelected = selectionCounts.total;
 
   if (totalSelected === 0) {
     inspectorPanel.classList.add('hidden');
@@ -143,14 +145,10 @@ export function syncInspectorUI() {
 
   if (totalSelected > 1) {
     inspMulti.classList.remove('hidden');
-    const nS = appState.selIds.size;
-    const nT = appState.selTransIds.size;
-    const nA = appState.selAnnIds.size;
-
-    const parts = [];
-    if (nS) parts.push(`${nS} estado${nS === 1 ? '' : 's'}`);
-    if (nT) parts.push(`${nT} flecha${nT === 1 ? '' : 's'}`);
-    if (nA) parts.push(nA === 1 ? '1 anotación' : `${nA} anotaciones`);
+    const nS = selectionCounts.states;
+    const nT = selectionCounts.transitions;
+    const nA = selectionCounts.annotations;
+    const { parts } = describeSelection(selectionCounts);
 
     const lblCount = document.getElementById('lbl-multi-count');
     const kindSummary = document.getElementById('multi-kind-summary');
@@ -180,22 +178,20 @@ export function syncInspectorUI() {
       input.placeholder = mixed ? (placeholder || 'Valores mixtos — escribí para aplicar') : input.dataset.basePlaceholder;
       input.title = mixed ? 'La selección tiene valores distintos. Al escribir se aplican a todos.' : '';
     };
-    const uniqueCount = values => new Set(values).size;
-
     const selectedStateList = appState.states.filter(s => appState.selIds.has(s.id));
     if (selectedStateList.length) {
       const outputs = selectedStateList.map(s => s.output !== undefined && s.output !== null ? String(s.output) : '');
-      const mixedOutput = uniqueCount(outputs) > 1;
+      const { mixed: mixedOutput, first: firstOutput } = mixedValue(outputs);
       const outputInput = document.getElementById('batch-output-val');
-      if (outputInput && document.activeElement !== outputInput) outputInput.value = mixedOutput ? '' : outputs[0];
+      if (outputInput && document.activeElement !== outputInput) outputInput.value = mixedOutput ? '' : firstOutput;
       setMixedInput(outputInput, mixedOutput, 'Valores mixtos — escribí para aplicar');
 
       const radii = selectedStateList.map(s => s.r || 38);
-      const mixedRadius = uniqueCount(radii) > 1;
+      const { mixed: mixedRadius, first: firstRadius } = mixedValue(radii);
       const radiusRange = document.getElementById('batch-radius-rng');
       const radiusNumber = document.getElementById('batch-radius-num');
-      if (radiusRange && document.activeElement !== radiusRange) radiusRange.value = radii[0];
-      if (radiusNumber && document.activeElement !== radiusNumber) radiusNumber.value = mixedRadius ? '' : radii[0];
+      if (radiusRange && document.activeElement !== radiusRange) radiusRange.value = firstRadius;
+      if (radiusNumber && document.activeElement !== radiusNumber) radiusNumber.value = mixedRadius ? '' : firstRadius;
       if (radiusRange) radiusRange.title = mixedRadius ? 'La selección tiene radios distintos; el slider parte del primero.' : '';
       setMixedInput(radiusNumber, mixedRadius, 'mixto');
 
@@ -207,7 +203,7 @@ export function syncInspectorUI() {
       cpSet('batch-col-text', textColors[0]);
 
       const formats = selectedStateList.map(s => s.format || 'split');
-      const mixedFormat = uniqueCount(formats) > 1;
+      const { mixed: mixedFormat, first: firstFormat } = mixedValue(formats);
       const setFmtState = (btn, active) => {
         if (!btn) return;
         btn.classList.toggle('bg-indigo-600', active);
@@ -222,48 +218,48 @@ export function syncInspectorUI() {
       };
       const splitBtn = document.getElementById('batch-fmt-split');
       const inlineBtn = document.getElementById('batch-fmt-inline');
-      setFmtState(splitBtn, !mixedFormat && formats[0] === 'split');
-      setFmtState(inlineBtn, !mixedFormat && formats[0] === 'inline');
+      setFmtState(splitBtn, !mixedFormat && firstFormat === 'split');
+      setFmtState(inlineBtn, !mixedFormat && firstFormat === 'inline');
     }
 
     const selectedTransList = appState.transitions.filter(t => appState.selTransIds.has(t.id));
     if (selectedTransList.length) {
       const labels = selectedTransList.map(t => t.label !== undefined && t.label !== null ? String(t.label) : '');
-      const mixedLabel = uniqueCount(labels) > 1;
+      const { mixed: mixedLabel, first: firstLabel } = mixedValue(labels);
       const labelInput = document.getElementById('batch-trans-label');
-      if (labelInput && document.activeElement !== labelInput) labelInput.value = mixedLabel ? '' : labels[0];
+      if (labelInput && document.activeElement !== labelInput) labelInput.value = mixedLabel ? '' : firstLabel;
       setMixedInput(labelInput, mixedLabel, 'Valores mixtos — escribí para aplicar');
 
       const widths = selectedTransList.map(t => t.strokeWidth || 2.5);
-      const mixedWidth = uniqueCount(widths) > 1;
+      const { mixed: mixedWidth, first: firstWidth } = mixedValue(widths);
       const widthRng = document.getElementById('batch-trans-width-rng');
       const widthNum = document.getElementById('batch-trans-width-num');
-      if (widthRng && document.activeElement !== widthRng) widthRng.value = widths[0];
-      if (widthNum && document.activeElement !== widthNum) widthNum.value = mixedWidth ? '' : widths[0];
+      if (widthRng && document.activeElement !== widthRng) widthRng.value = firstWidth;
+      if (widthNum && document.activeElement !== widthNum) widthNum.value = mixedWidth ? '' : firstWidth;
       setMixedInput(widthNum, mixedWidth, 'mixto');
 
       const sizes = selectedTransList.map(t => t.labelSize || 13.5);
-      const mixedSize = uniqueCount(sizes) > 1;
+      const { mixed: mixedSize, first: firstSize } = mixedValue(sizes);
       const sizeRng = document.getElementById('batch-trans-size-rng');
       const sizeNum = document.getElementById('batch-trans-size-num');
-      if (sizeRng && document.activeElement !== sizeRng) sizeRng.value = sizes[0];
-      if (sizeNum && document.activeElement !== sizeNum) sizeNum.value = mixedSize ? '' : sizes[0];
+      if (sizeRng && document.activeElement !== sizeRng) sizeRng.value = firstSize;
+      if (sizeNum && document.activeElement !== sizeNum) sizeNum.value = mixedSize ? '' : firstSize;
       setMixedInput(sizeNum, mixedSize, 'mixto');
 
       const dashedValues = selectedTransList.map(t => !!t.dashed);
-      const mixedDashed = uniqueCount(dashedValues) > 1;
+      const { mixed: mixedDashed, first: firstDashed } = mixedValue(dashedValues);
       const dashedBox = document.getElementById('batch-trans-dashed');
       if (dashedBox) {
         dashedBox.indeterminate = mixedDashed;
-        dashedBox.checked = mixedDashed ? false : dashedValues[0];
+        dashedBox.checked = mixedDashed ? false : firstDashed;
       }
 
       const portalValues = selectedTransList.map(t => !!t.isPortal);
-      const mixedPortal = uniqueCount(portalValues) > 1;
+      const { mixed: mixedPortal, first: firstPortal } = mixedValue(portalValues);
       const portalBox = document.getElementById('batch-trans-portal');
       if (portalBox) {
         portalBox.indeterminate = mixedPortal;
-        portalBox.checked = mixedPortal ? false : portalValues[0];
+        portalBox.checked = mixedPortal ? false : firstPortal;
       }
 
       const colors = selectedTransList.map(t => t.color || '#1E293B');
@@ -278,11 +274,11 @@ export function syncInspectorUI() {
       cpSet('batch-ann-stroke', strokes[0]);
 
       const sizes = selectedAnnList.map(a => a.fontSize || 14);
-      const mixedSize = uniqueCount(sizes) > 1;
+      const { mixed: mixedSize, first: firstSize } = mixedValue(sizes);
       const annRng = document.getElementById('batch-ann-size-rng');
       const annNum = document.getElementById('batch-ann-size-num');
-      if (annRng && document.activeElement !== annRng) annRng.value = sizes[0];
-      if (annNum && document.activeElement !== annNum) annNum.value = mixedSize ? '' : sizes[0];
+      if (annRng && document.activeElement !== annRng) annRng.value = firstSize;
+      if (annNum && document.activeElement !== annNum) annNum.value = mixedSize ? '' : firstSize;
       setMixedInput(annNum, mixedSize, 'mixto');
     }
     return;
@@ -713,19 +709,14 @@ export function initInspectorListeners() {
     btnRefreshMembers.addEventListener('click', () => {
       const ann = appState.annotations.find(a => a.id === appState.selectedAnnId);
       if (!ann || ann.type !== 'group-box') return;
-      const currentIds = new Set(getGroupMemberStates(ann).map(s => s.id));
       const proposedIds = appState.states.filter(s => isPointInsideBox(s.x, s.y, ann)).map(s => s.id);
-      const added = proposedIds.filter(id => !currentIds.has(id));
-      const removed = Array.from(currentIds).filter(id => !proposedIds.includes(id));
+      const { added, removed } = diffSelection(getGroupMemberStates(ann).map(s => s.id), proposedIds);
       if (added.length === 0 && removed.length === 0) {
         showToast('Los miembros del subdiagrama ya están actualizados');
         return;
       }
       const nameOf = id => stateMap.get(id)?.name || id;
-      const shortList = ids => {
-        const names = ids.slice(0, 6).map(nameOf).join(', ');
-        return ids.length > 6 ? `${names} y ${ids.length - 6} más` : names;
-      };
+      const shortList = ids => formatNameList(ids, nameOf);
       const parts = [];
       if (added.length) parts.push(`Se agregarán ${added.length}: ${shortList(added)}.`);
       if (removed.length) parts.push(`Se quitarán ${removed.length}: ${shortList(removed)}.`);
