@@ -592,6 +592,51 @@ try {
   passed++;
   console.log('✓ alphabet Σ panel expands ranges and drives the table');
 
+  const unifiedTable = await cdp.evaluate(`(() => {
+    const project = {
+      app: 'MooreStudio',
+      schemaVersion: window.MooreCore.SCHEMA_VERSION,
+      version: window.MooreCore.APP_VERSION,
+      states: [
+        { id: 'u0', name: 'q0', output: '0', isInitial: true },
+        { id: 'u1', name: 'q1', output: '1' },
+        { id: 'u2', name: 'q2', output: '1' }
+      ],
+      transitions: [
+        { id: 'ut0', from: 'u0', to: 'u1', label: '0' },
+        { id: 'ut1', from: 'u0', to: 'u2', label: '0' }
+      ],
+      annotations: [],
+      savedViews: [],
+      alphabet: ['0']
+    };
+    window.MooreFeatures.importText(JSON.stringify(project), 'branching.moore.json');
+    window.MooreFeatures.closeValidator();
+    window.__MooreTest.openTableModal();
+    const headers = Array.from(document.querySelectorAll('#table-modal-content thead th')).map(th => th.textContent.trim());
+    const cells = Array.from(document.querySelectorAll('#table-modal-content tbody tr:first-child td')).map(td => td.textContent.trim());
+    window.__MooreTest.closeTableModal();
+
+    const state = window.MooreFeatures.getAppState();
+    const table = window.MooreCore.buildMooreTable(state.states, state.transitions, state.alphabet, t => window.MooreCore.expandSymbols(t.label));
+    return { headers, cells, csv: window.MooreCore.tableToCsv(table) };
+  })()`);
+
+  assert(
+    unifiedTable.headers[1] === 'Salida Moore (λ)',
+    `output column is not right after the state: ${JSON.stringify(unifiedTable.headers)}`
+  );
+  assert(
+    unifiedTable.cells.includes('q1, q2'),
+    `table dropped a branching transition: ${JSON.stringify(unifiedTable.cells)}`
+  );
+  assert(
+    unifiedTable.csv.includes('"q1, q2"'),
+    `export dropped a branching transition: ${JSON.stringify(unifiedTable.csv)}`
+  );
+  passed++;
+  console.log('✓ table view and export agree on branching transitions');
+
   const textInspector = await cdp.evaluate(`(() => {
     const project = {
       app: 'MooreStudio',

@@ -4,7 +4,7 @@
 import * as core from '../core/index.js';
 import { escapeHtml } from '../core/sanitize.js';
 import { renumberStates } from '../core/arrange.js';
-import { buildMooreTable, tableToCsv, tableToLatex, tableToMarkdown } from '../core/table-export.js';
+import { buildMooreTable, formatTableCell, tableToCsv, tableToLatex, tableToMarkdown } from '../core/table-export.js';
 import { computeTransitionGeometry, geometryCache, getCollapsedGroupPillBounds, isPointInsideBox, screenToWorld, snapValue, svg, worldToScreen } from '../diagram/geometry.js';
 import { scheduleRender, updateViewportTransform } from '../diagram/renderer.js';
 import { historyStack, pushHistoryStep } from '../state/history.js';
@@ -714,31 +714,27 @@ export function renderMooreTable() {
   }
   const inputs = alphabetSymbols();
   if (inputs.length === 0) inputs.push('0', '1');
+  const table = buildMooreTable(appState.states, appState.transitions, inputs, transitionSymbols);
+  const cellClass = 'p-2 border border-slate-200 dark:border-slate-700';
 
   let html = `<table class="w-full text-xs border-collapse border border-slate-200 dark:border-slate-800">
     <thead class="bg-slate-50 dark:bg-slate-800 font-bold text-slate-700 dark:text-slate-200">
       <tr>
-        <th class="p-2 border border-slate-200 dark:border-slate-700">Estado Actual (q)</th>
-        <th class="p-2 border border-slate-200 dark:border-slate-700">Salida Moore (λ)</th>
-        ${inputs.map(inp => `<th class="p-2 border border-slate-200 dark:border-slate-700">Próx. Estado (X=${escapeHtml(inp)})</th>`).join('')}
+        <th class="${cellClass}">Estado Actual (q)</th>
+        <th class="${cellClass}">Salida Moore (λ)</th>
+        ${table.alphabet.map(input => `<th class="${cellClass}">Próx. Estado (X=${escapeHtml(input)})</th>`).join('')}
       </tr>
     </thead>
     <tbody>`;
 
-  appState.states.forEach(s => {
+  for (const row of table.rows) {
     html += `<tr class="hover:bg-slate-50/50">
-      <td class="p-2 border border-slate-200 dark:border-slate-700 font-mono font-bold">${escapeHtml(s.name)}</td>
-      <td class="p-2 border border-slate-200 dark:border-slate-700 font-mono text-center">${escapeHtml(s.output)}</td>
-      ${inputs.map(inp => {
-        const matchTrans = appState.transitions.filter(t => {
-          if (t.from !== s.id) return false;
-          return transitionSymbols(t).includes(inp);
-        });
-        const targetNames = matchTrans.map(t => stateMap.get(t.to)?.name || '?').join(', ') || '—';
-        return `<td class="p-2 border border-slate-200 dark:border-slate-700 font-mono text-center">${escapeHtml(targetNames)}</td>`;
-      }).join('')}
+      <td class="${cellClass} font-mono font-bold">${escapeHtml(row.name)}</td>
+      <td class="${cellClass} font-mono text-center">${escapeHtml(row.output)}</td>
+      ${row.next.map(targets => `<td class="${cellClass} font-mono text-center">${escapeHtml(formatTableCell(targets))}</td>`).join('')}
     </tr>`;
-  });
+  }
+
   html += '</tbody></table>';
   content.innerHTML = html;
 }
@@ -1136,7 +1132,7 @@ export function initModalsUI() {
           () => showToast('No se pudo copiar al portapapeles')
         );
       } else if (fmt === 'png') {
-        const cols = ['Estado (Q)', ...alphabet.map(s => `Entrada ${s}`), 'Salida (λ)'];
+        const cols = ['Estado (Q)', 'Salida (λ)', ...alphabet.map(s => `Entrada ${s}`)];
         const colW = 130, rowH = 42, pad = 24;
         const width = cols.length * colW + pad * 2;
         const height = (table.rows.length + 1) * rowH + pad * 2;
@@ -1157,7 +1153,7 @@ export function initModalsUI() {
         table.rows.forEach((r, rIdx) => {
           const y = pad + (rIdx + 1) * rowH;
           ctx.beginPath(); ctx.moveTo(pad, y); ctx.lineTo(width - pad, y); ctx.stroke();
-          const cells = [r.displayName, ...r.next, r.output];
+          const cells = [r.displayName, r.output, ...r.next.map(formatTableCell)];
           cells.forEach((val, cIdx) => {
             ctx.font = cIdx === 0 ? 'bold 12px "JetBrains Mono", monospace' : '12px "JetBrains Mono", monospace';
             ctx.fillStyle = '#334155';
