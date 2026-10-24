@@ -9,7 +9,8 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (root) {
   'use strict';
 
-  if (!root.MooreCore && typeof require === 'function') {
+  // Required in CommonJS tests; skipped in the browser bundle.
+  if (typeof require === 'function') {
     try { require('./schema.js'); } catch (error) { /* browser or bundled */ }
   }
 
@@ -40,7 +41,8 @@
       states: list(source.states),
       transitions: list(source.transitions),
       annotations: list(source.annotations),
-      savedViews: list(source.savedViews)
+      savedViews: list(source.savedViews),
+      alphabet: list(source.alphabet).map(symbol => String(symbol))
     };
   }
 

@@ -30,6 +30,7 @@ window.addEventListener('DOMContentLoaded', async () => {
   if (typeof initHistoryUI === 'function') initHistoryUI();
   if (typeof initColorPickerButtons === 'function') initColorPickerButtons();
   if (typeof initInspectorListeners === 'function') initInspectorListeners();
+  if (typeof initAlphabetUI === 'function') initAlphabetUI();
   if (typeof initExportUI === 'function') initExportUI();
   if (typeof initModalsUI === 'function') initModalsUI();
   if (typeof initShortcutsUI === 'function') initShortcutsUI();

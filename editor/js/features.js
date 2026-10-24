@@ -190,6 +190,14 @@
         line.className = 'mt-1 font-mono text-[10px] text-slate-500 dark:text-slate-400';
         line.textContent = `Estados: ${stats.states ?? 0} · Flechas: ${stats.transitions ?? 0} · Anotaciones: ${stats.annotations ?? 0}`;
         box.appendChild(line);
+
+        if (Array.isArray(stats.alphabet)) {
+          const alphabetLine = document.createElement('div');
+          alphabetLine.className = 'mt-0.5 font-mono text-[10px] text-slate-500 dark:text-slate-400';
+          const source = stats.alphabetDeclared ? 'declarado' : 'derivado de las etiquetas';
+          alphabetLine.textContent = `Σ (${source}): {${stats.alphabet.join(', ') || '∅'}}`;
+          box.appendChild(alphabetLine);
+        }
       }
       body.appendChild(box);
     }
@@ -588,7 +596,7 @@
     const qm = lastMinimization.quotientMachine;
 
     if (typeof createDraft === 'function') {
-      createDraft(newName, qm.states, qm.transitions, [], []);
+      createDraft(newName, qm.states, qm.transitions, [], [], appState.alphabet);
       closeMinimizer();
       toast(`Nuevo borrador creado: "${newName}"`);
     }
@@ -636,9 +644,9 @@
       return result;
     }
 
-    createDraft(cleanName, result.data.states, result.data.transitions, result.data.annotations, result.data.savedViews);
+    createDraft(cleanName, result.data.states, result.data.transitions, result.data.annotations, result.data.savedViews, result.data.alphabet);
     const stats = result.stats;
-    const summary = `${stats.states} estados, ${stats.transitions} flechas, ${stats.annotations} anotaciones`;
+    const summary = `${stats.states} estados, ${stats.transitions} flechas, ${stats.annotations} anotaciones, Σ de ${stats.alphabet || 0} símbolos`;
     if (result.warnings.length) {
       openImportReport(result, cleanName);
       toast(`Importado con ${result.warnings.length} ajuste(s): ${summary}`);

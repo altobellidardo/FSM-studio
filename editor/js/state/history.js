@@ -38,7 +38,8 @@ function takeStateSnapshot() {
   return JSON.stringify({
     states: appState.states,
     transitions: appState.transitions,
-    annotations: appState.annotations
+    annotations: appState.annotations,
+    alphabet: appState.alphabet
   });
 }
 
@@ -117,13 +118,15 @@ function jumpToHistoryIndex(index, isUndoRedoMode = null) {
   historyStack.currentIndex = index;
   const step = historyStack.steps[index];
   const parsed = JSON.parse(step.snapshot);
-  const norm = normalizeProjectData(parsed.states, parsed.transitions, parsed.annotations, appState.savedViews);
+  const norm = normalizeProjectData(parsed.states, parsed.transitions, parsed.annotations, appState.savedViews, parsed.alphabet);
   appState.states = norm.states;
   appState.transitions = norm.transitions;
   appState.annotations = norm.annotations;
+  appState.alphabet = norm.alphabet;
   rebuildStateMap();
   if (typeof clearSelection === 'function') clearSelection();
   if (typeof renderAll === 'function') renderAll();
+  if (typeof renderAlphabetUI === 'function') renderAlphabetUI();
   updateUndoRedoButtons();
   renderHistoryTimeline();
   autoSaveToStorage();

@@ -11,7 +11,7 @@
   'use strict';
 
   const APP_VERSION = '4.0';
-  const SCHEMA_VERSION = 1;
+  const SCHEMA_VERSION = 2;
   const FORMAT = 'moorestudio-project';
 
   return { APP_VERSION, SCHEMA_VERSION, FORMAT };

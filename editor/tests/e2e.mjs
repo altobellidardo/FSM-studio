@@ -202,12 +202,24 @@ try {
 
   const importResult = await cdp.evaluate(`(() => {
     const result = window.MooreFeatures.importText(${JSON.stringify(projectJson())}, 'e2e.moore.json');
-    return { ok: result.ok, warnings: result.warnings.length, stats: result.stats, name: document.getElementById('draft-name').textContent };
+    return {
+      ok: result.ok,
+      warnings: result.warnings.length,
+      messages: result.warnings,
+      stats: result.stats,
+      name: document.getElementById('draft-name').textContent
+    };
   })()`);
   assert(importResult.ok, 'valid project import failed');
   assert(importResult.stats.states === 3, 'wrong state count after import');
   assert(importResult.stats.transitions === 4, 'dangling transition was not dropped');
-  assert(importResult.warnings === 1, 'expected one import warning');
+  assert(importResult.warnings >= 1, 'expected at least one import warning');
+  assert(
+    importResult.messages.some(message => message.includes('flecha(s) descartada(s)')),
+    'dangling transition warning missing'
+  );
+  assert(importResult.stats.migratedFrom === 1, 'schema 1 file was not migrated');
+  assert(importResult.stats.alphabet === 2, 'alphabet was not derived from the labels');
   assert(importResult.name === 'e2e', 'draft name was not derived from the file name');
   assert(!(await cdp.evaluate(`document.getElementById('validator-modal').classList.contains('hidden')`)), 'import report did not open');
   await cdp.evaluate('window.MooreFeatures.closeValidator()');
@@ -258,10 +270,22 @@ try {
   console.log('✓ simulator + path highlight');
 
   const missingTransition = await cdp.evaluate(`(() => {
-    const report = window.MooreCore.simulateMoore(window.MooreFeatures.getAppState(), '2');
-    return { ok: report.ok, code: report.code, at: report.at, token: report.token };
+    const app = window.MooreFeatures.getAppState();
+    const outside = window.MooreCore.simulateMoore(app, '2');
+    const before = { alphabet: app.alphabet.slice(), code: outside.code, at: outside.at, token: outside.token };
+
+    // A symbol declared in Σ but without any arrow must still report a missing transition.
+    app.alphabet = app.alphabet.concat('2');
+    const inside = window.MooreCore.simulateMoore(app, '2');
+    app.alphabet = before.alphabet;
+    return { before, ok: inside.ok, code: inside.code, at: inside.at, token: inside.token };
   })()`);
-  assert(!missingTransition.ok && missingTransition.code === 'missing-transition', 'missing transition was not reported');
+  assert(
+    missingTransition.before.code === 'symbol-not-in-alphabet',
+    'symbol outside Σ was not reported before the transition lookup'
+  );
+  assert(missingTransition.before.at === 0 && missingTransition.before.token === '2', 'missing symbol position is wrong');
+  assert(missingTransition.ok === false && missingTransition.code === 'missing-transition', 'missing transition was not reported');
   assert(missingTransition.at === 0 && missingTransition.token === '2', 'missing transition position is wrong');
   passed++;
   console.log('✓ simulator error reporting');
@@ -403,9 +427,11 @@ try {
       states: [{ id: 's0', name: 's0', output: '0', isInitial: true }],
       transitions: [],
       annotations: [],
-      savedViews: []
+      savedViews: [],
+      alphabet: ['0']
     }))}], 'drop.moore.json', { type: 'application/json' });
     const result = await window.MooreFeatures.handleFiles([file]);
+    window.MooreFeatures.closeValidator();
     return { ok: result.ok, name: document.getElementById('draft-name').textContent };
   })()`);
   assert(dropped.ok, 'drop handler rejected a valid file');
@@ -429,6 +455,7 @@ try {
       savedViews: []
     }))};
     window.MooreFeatures.importText(malicious, 'xss.moore.json');
+    window.MooreFeatures.closeValidator();
     window.__MooreTest.openSearchModal();
     window.__MooreTest.renderSearchResults('');
     const nameInput = document.querySelector('#search-results-list .st-name-edit');
@@ -460,6 +487,111 @@ try {
   passed++;
   console.log('✓ HTML escaping in Moore table');
 
+  const alphabetFlow = await cdp.evaluate(`(() => {
+    const base = {
+      app: 'MooreStudio',
+      schemaVersion: window.MooreCore.SCHEMA_VERSION,
+      version: window.MooreCore.APP_VERSION,
+      states: [
+        { id: 'a0', name: 'q0', output: '0', isInitial: true },
+        { id: 'a1', name: 'q1', output: '1' }
+      ],
+      transitions: [
+        { id: 't0', from: 'a0', to: 'a1', label: '1' },
+        { id: 't1', from: 'a1', to: 'a0', label: '0' }
+      ],
+      annotations: [],
+      savedViews: []
+    };
+
+    // 1. A compact range in a label must still produce every table column.
+    window.MooreFeatures.importText(JSON.stringify({
+      ...base,
+      alphabet: [],
+      transitions: [{ id: 't0', from: 'a0', to: 'a1', label: '2-9' }]
+    }), 'range.moore.json');
+    window.MooreFeatures.closeValidator();
+    window.__MooreTest.openTableModal();
+    const labelHeaders = Array.from(document.querySelectorAll('#table-modal-content thead th'))
+      .map(th => th.textContent.trim());
+    const derivedAlphabet = window.MooreFeatures.getAppState().alphabet.slice();
+    window.__MooreTest.closeTableModal();
+
+    // 2. The Σ panel accepts a range and the table follows the declared order.
+    window.MooreFeatures.importText(JSON.stringify({
+      ...base,
+      alphabet: ['0', '1']
+    }), 'sigma.moore.json');
+    window.MooreFeatures.closeValidator();
+    document.getElementById('btn-open-alphabet').click();
+    const addInput = document.getElementById('inp-alphabet-add');
+    addInput.value = '2-9';
+    addInput.dispatchEvent(new Event('input', { bubbles: true }));
+    const preview = document.getElementById('alphabet-preview').textContent;
+    document.getElementById('alphabet-add-btn').click();
+    const chips = Array.from(document.querySelectorAll('#alphabet-chips [data-remove]'))
+      .map(chip => chip.dataset.remove);
+    document.getElementById('alphabet-done').click();
+    window.__MooreTest.openTableModal();
+    const declaredHeaders = Array.from(document.querySelectorAll('#table-modal-content thead th'))
+      .map(th => th.textContent.trim());
+    window.__MooreTest.closeTableModal();
+
+    // 3. The transition inspector offers the declared symbols as chips.
+    window.__MooreTest.selectTransition('t0');
+    window.__MooreTest.syncInspectorUI();
+    const paletteChips = Array.from(document.querySelectorAll('#trans-alphabet-palette [data-toggle-symbol]'))
+      .map(chip => chip.dataset.toggleSymbol);
+    document.querySelector('#trans-alphabet-palette [data-toggle-symbol="3"]').click();
+    const labelAfterToggle = window.MooreFeatures.getAppState().transitions.find(t => t.id === 't0').label;
+
+    // 4. Chips can be reordered and the order is persisted in Σ.
+    document.getElementById('btn-open-alphabet').click();
+    document.querySelector('#alphabet-chips [data-move="1"][data-direction="1"]').click();
+    const reordered = window.MooreFeatures.getAppState().alphabet.slice();
+    document.getElementById('alphabet-done').click();
+
+    return {
+      labelHeaders,
+      derivedAlphabet,
+      preview,
+      chips,
+      declaredHeaders,
+      paletteChips,
+      labelAfterToggle,
+      reordered,
+      badge: document.getElementById('alphabet-badge').textContent
+    };
+  })()`);
+
+  assert(
+    alphabetFlow.labelHeaders.includes('Próx. Estado (X=9)'),
+    `label range did not reach the table: ${JSON.stringify(alphabetFlow.labelHeaders)}`
+  );
+  assert(alphabetFlow.labelHeaders.length === 10, 'label range should expand 2-9 into 8 symbols plus the 2 headers');
+  assert(
+    JSON.stringify(alphabetFlow.derivedAlphabet) === JSON.stringify(['2', '3', '4', '5', '6', '7', '8', '9']),
+    `derived alphabet is wrong: ${JSON.stringify(alphabetFlow.derivedAlphabet)}`
+  );
+  assert(alphabetFlow.preview.includes('8 símbolo(s)'), `range preview is wrong: ${alphabetFlow.preview}`);
+  assert(
+    JSON.stringify(alphabetFlow.chips) === JSON.stringify(['0', '1', '2', '3', '4', '5', '6', '7', '8', '9']),
+    `Σ chips are wrong: ${JSON.stringify(alphabetFlow.chips)}`
+  );
+  assert(alphabetFlow.badge === '10', `Σ badge is wrong: ${alphabetFlow.badge}`);
+  assert(
+    alphabetFlow.declaredHeaders.length === 12 && alphabetFlow.declaredHeaders.includes('Próx. Estado (X=9)'),
+    `declared Σ did not drive the table columns: ${JSON.stringify(alphabetFlow.declaredHeaders)}`
+  );
+  assert(alphabetFlow.paletteChips.length === 10, `inspector palette is missing Σ chips: ${JSON.stringify(alphabetFlow.paletteChips)}`);
+  assert(alphabetFlow.labelAfterToggle === '1, 3', `palette toggle did not rewrite the label: ${alphabetFlow.labelAfterToggle}`);
+  assert(
+    JSON.stringify(alphabetFlow.reordered) === JSON.stringify(['0', '2', '1', '3', '4', '5', '6', '7', '8', '9']),
+    `Σ reorder did not persist: ${JSON.stringify(alphabetFlow.reordered)}`
+  );
+  passed++;
+  console.log('✓ alphabet Σ panel expands ranges and drives the table');
+
   const textInspector = await cdp.evaluate(`(() => {
     const project = {
       app: 'MooreStudio',
@@ -471,7 +603,8 @@ try {
         id: 'txt1', type: 'text', x: 40, y: 40, text: 'Hola', fill: '#FF0000',
         stroke: '#0F172A', fontSize: 18
       }],
-      savedViews: []
+      savedViews: [],
+      alphabet: ['0']
     };
     window.MooreFeatures.importText(JSON.stringify(project), 'text.moore.json');
     const T = window.__MooreTest;
@@ -499,7 +632,8 @@ try {
       }],
       transitions: [],
       annotations: [],
-      savedViews: []
+      savedViews: [],
+      alphabet: ['0']
     };
     window.MooreFeatures.importText(JSON.stringify(project), 'drag.moore.json');
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
@@ -525,10 +659,16 @@ try {
   await mouseDrag(dragState.cx, dragState.cy, dragState.cx + 2, dragState.cy + 2);
   const afterJitter = await cdp.evaluate(`(() => {
     const state = window.MooreFeatures.getAppState().states.find(s => s.id === 'qdrag');
-    return { x: state.x, y: state.y, selected: window.MooreFeatures.getAppState().selIds.has('qdrag') };
+    const top = document.elementFromPoint(${dragState.cx}, ${dragState.cy});
+    return {
+      x: state.x, y: state.y,
+      selected: window.MooreFeatures.getAppState().selIds.has('qdrag'),
+      top: top ? (top.tagName + '.' + (top.getAttribute('class') || '').slice(0, 80)) : 'none',
+      modals: Array.from(document.querySelectorAll('[id$="-modal"]')).filter(m => !m.classList.contains('hidden')).map(m => m.id)
+    };
   })()`);
   assert(afterJitter.x === dragState.x && afterJitter.y === dragState.y, 'a click with tiny jitter moved the state');
-  assert(afterJitter.selected, 'the click did not select the state');
+  assert(afterJitter.selected, 'the click did not select the state: ' + JSON.stringify(afterJitter));
   passed++;
   console.log('✓ click selects without moving');
 

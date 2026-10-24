@@ -286,7 +286,8 @@ function initExportUI() {
             states: appState.states,
             transitions: appState.transitions,
             annotations: appState.annotations,
-            savedViews: appState.savedViews
+            savedViews: appState.savedViews,
+            alphabet: appState.alphabet
           }, { pretty: true });
 
           const blob = new Blob([dataStr], { type: 'application/json' });

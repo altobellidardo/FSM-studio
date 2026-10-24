@@ -16,6 +16,18 @@ const { serializeProject, serializeProjectText } = require('../js/core/serialize
 const { validateMoore } = require('../js/core/validator.js');
 const { simulateMoore, tokenizeWord } = require('../js/core/simulator.js');
 const { minimizeMoore } = require('../js/core/minimizer.js');
+const {
+  expandSymbols,
+  parseLabel,
+  splitLabel,
+  compareSymbols,
+  sortSymbols,
+  normalizeAlphabet,
+  symbolsInUse,
+  alphabetOf,
+  undeclaredSymbols,
+  MAX_RANGE_SPAN
+} = require('../js/core/symbols.js');
 
 function project(overrides = {}) {
   return {
@@ -452,5 +464,186 @@ describe('Moore minimizer', () => {
     expect(res.success).toBe(true);
     expect(res.stats.isAlreadyMinimal).toBe(true);
     expect(res.stats.reducedCount).toBe(0);
+  });
+});
+
+describe('symbol ranges and alphabet', () => {
+  test('splits labels on commas and slashes', () => {
+    expect(splitLabel('0, 1/2')).toEqual(['0', '1', '2']);
+    expect(splitLabel(' , / ')).toEqual([]);
+    expect(splitLabel(null)).toEqual([]);
+  });
+
+  test('expands numeric ranges', () => {
+    expect(expandSymbols('2-9')).toEqual(['2', '3', '4', '5', '6', '7', '8', '9']);
+    expect(expandSymbols('0-2, 7')).toEqual(['0', '1', '2', '7']);
+    expect(expandSymbols('5-5')).toEqual(['5']);
+  });
+
+  test('expands letter ranges of the same case', () => {
+    expect(expandSymbols('a-c')).toEqual(['a', 'b', 'c']);
+    expect(expandSymbols('A-C, x')).toEqual(['A', 'B', 'C', 'x']);
+    // Mixed case is ambiguous, so it stays literal.
+    expect(expandSymbols('a-C')).toEqual(['a-C']);
+  });
+
+  test('keeps invalid or descending ranges as literal symbols', () => {
+    expect(expandSymbols('9-2')).toEqual(['9-2']);
+    expect(expandSymbols('a-b-c')).toEqual(['a-b-c']);
+    expect(expandSymbols('-')).toEqual(['-']);
+  });
+
+  test('dedupes while preserving order', () => {
+    expect(expandSymbols('1-3, 2, 1')).toEqual(['1', '2', '3']);
+  });
+
+  test('clamps oversized ranges', () => {
+    const parsed = parseLabel('0-99999');
+    expect(parsed.symbols.length).toBe(MAX_RANGE_SPAN);
+    expect(parsed.warnings[0].code).toBe('range-clamped');
+  });
+
+  test('sorts symbols naturally, not lexicographically', () => {
+    expect(sortSymbols(['10', '2', '1'])).toEqual(['1', '2', '10']);
+    expect(sortSymbols(['b2', 'b10', 'b1'])).toEqual(['b1', 'b2', 'b10']);
+    expect(compareSymbols('a', 'b')).toBeLessThan(0);
+  });
+
+  test('normalizes a declared alphabet: trims, dedupes, expands ranges and caps', () => {
+    expect(normalizeAlphabet([' 0 ', '1', '1', ''])).toEqual({ symbols: ['0', '1'], dropped: 1 });
+    expect(normalizeAlphabet(['2-4']).symbols).toEqual(['2', '3', '4']);
+    const capped = normalizeAlphabet(Array.from({ length: 80 }, (_, index) => `s${index}`));
+    expect(capped.symbols.length).toBe(64);
+    expect(capped.dropped).toBe(16);
+  });
+
+  test('derives the alphabet from labels when none is declared', () => {
+    const machine = project({ transitions: [
+      { id: 't0', from: 'q0', to: 'q1', label: '2-4' },
+      { id: 't1', from: 'q1', to: 'q0', label: '10' }
+    ] });
+    expect(symbolsInUse(machine)).toEqual(['2', '3', '4', '10']);
+    expect(alphabetOf(machine)).toEqual(['2', '3', '4', '10']);
+    expect(alphabetOf({ ...machine, alphabet: ['0', '1'] })).toEqual(['0', '1']);
+    expect(undeclaredSymbols({ ...machine, alphabet: ['0'] })).toEqual(['2', '3', '4', '10']);
+  });
+});
+
+describe('declared alphabet in analysis', () => {
+  function completeMachine(overrides = {}) {
+    return {
+      states: [
+        { id: 'q0', name: 'q0', output: '0', isInitial: true },
+        { id: 'q1', name: 'q1', output: '1' }
+      ],
+      transitions: [
+        { id: 't0', from: 'q0', to: 'q1', label: '1' },
+        { id: 't1', from: 'q0', to: 'q0', label: '0' },
+        { id: 't2', from: 'q1', to: 'q0', label: '0' },
+        { id: 't3', from: 'q1', to: 'q1', label: '1' }
+      ],
+      annotations: [],
+      savedViews: [],
+      ...overrides
+    };
+  }
+
+  test('validator checks completeness against the declared alphabet', () => {
+    const machine = completeMachine({ alphabet: ['0', '1', '2'] });
+    const report = validateMoore(machine);
+    const incomplete = report.warnings.filter(finding => finding.code === 'incomplete-state');
+    expect(incomplete.some(finding => finding.message.includes('"2"'))).toBe(true);
+    expect(report.stats.alphabetDeclared).toBe(true);
+    expect(report.stats.alphabet).toEqual(['0', '1', '2']);
+  });
+
+  test('validator does not invent symbols without a declared alphabet', () => {
+    const report = validateMoore(completeMachine());
+    expect(report.stats.alphabetDeclared).toBe(false);
+    expect(report.stats.alphabet).toEqual(['0', '1']);
+    expect(report.warnings.some(finding => finding.code === 'incomplete-state')).toBe(false);
+  });
+
+  test('validator flags symbols used in labels but outside Σ', () => {
+    const report = validateMoore(completeMachine({ alphabet: ['0'] }));
+    const outside = report.warnings.find(finding => finding.code === 'symbol-outside-alphabet');
+    expect(outside).toBeDefined();
+    expect(outside.message).toContain('no pertenecen a Σ');
+  });
+
+  test('simulator rejects tokens outside the declared alphabet', () => {
+    const machine = completeMachine({ alphabet: ['0', '1'] });
+    expect(simulateMoore(machine, '0110').ok).toBe(true);
+    const rejected = simulateMoore(machine, '012');
+    expect(rejected.ok).toBe(false);
+    expect(rejected.code).toBe('symbol-not-in-alphabet');
+    expect(rejected.at).toBe(2);
+  });
+
+  test('simulator tokenizes multi-character symbols greedily', () => {
+    const machine = {
+      alphabet: ['go', 'stop'],
+      states: [
+        { id: 'q0', name: 'q0', output: '0', isInitial: true },
+        { id: 'q1', name: 'q1', output: '1' }
+      ],
+      transitions: [{ id: 't0', from: 'q0', to: 'q1', label: 'go, stop' }]
+    };
+    expect(tokenizeWord('gostop', machine.alphabet)).toEqual(['go', 'stop']);
+    expect(simulateMoore(machine, 'gostop').tokens).toEqual(['go', 'stop']);
+  });
+
+  test('minimizer uses the declared alphabet order', () => {
+    const machine = project({ alphabet: ['1', '0'] });
+    const res = minimizeMoore(machine);
+    expect(res.success).toBe(true);
+    expect(res.alphabet).toEqual(['1', '0']);
+  });
+});
+
+describe('alphabet persistence', () => {
+  test('serializes the declared alphabet', () => {
+    const exported = serializeProject({ ...project(), alphabet: ['0', '1', '2'] });
+    expect(exported.alphabet).toEqual(['0', '1', '2']);
+    expect(exported.schemaVersion).toBe(2);
+  });
+
+  test('imports a declared alphabet', () => {
+    const result = parseProjectFile(exportFile({ alphabet: ['0', '1', '2'] }));
+    expect(result.ok).toBe(true);
+    expect(result.data.alphabet).toEqual(['0', '1', '2']);
+    expect(result.stats.alphabet).toBe(3);
+  });
+
+  test('expands ranges stored in the alphabet field', () => {
+    const result = parseProjectFile(exportFile({ alphabet: ['2-4'] }));
+    expect(result.ok).toBe(true);
+    expect(result.data.alphabet).toEqual(['2', '3', '4']);
+  });
+
+  test('migrates projects without alphabet by deriving it from the labels', () => {
+    const result = parseProjectFile(exportFile({ schemaVersion: 1 }));
+    expect(result.ok).toBe(true);
+    expect(result.data.alphabet).toEqual(['0', '1']);
+    expect(result.stats.migratedFrom).toBe(1);
+    expect(result.warnings.some(message => message.includes('migrado del esquema 1'))).toBe(true);
+  });
+
+  test('warns when a schema 2 file omits the alphabet field', () => {
+    const result = parseProjectFile(exportFile({ schemaVersion: 2 }));
+    expect(result.ok).toBe(true);
+    expect(result.warnings.some(message => message.includes('no declara alfabeto'))).toBe(true);
+  });
+
+  test('warns about labels outside the declared alphabet', () => {
+    const result = parseProjectFile(exportFile({ alphabet: ['0'] }));
+    expect(result.ok).toBe(true);
+    expect(result.warnings.some(message => message.includes('fuera de Σ'))).toBe(true);
+  });
+
+  test('round-trips alphabet through export and import', () => {
+    const text = serializeProjectText({ ...project(), alphabet: ['a', 'b'] });
+    const result = parseProjectFile(text);
+    expect(result.data.alphabet).toEqual(['a', 'b']);
   });
 });

@@ -290,7 +290,7 @@ function loadSampleMooreMachine() {
   ], [
     { id: 'v0', name: 'Vista General Completa', x: 0, y: 0, scale: 1, collapsedGroups: [] },
     { id: 'v1', name: 'Enfoque en Estado Final', x: -350, y: -100, scale: 1.4, collapsedGroups: [] }
-  ]);
+  ], ['0', '1']);
 }
 
 /* ------------------------------------------------------------------ */
@@ -488,6 +488,27 @@ function closeTableModal() {
   tableModal.classList.remove('flex');
 }
 
+/**
+ * Σ handling for tables: the declared alphabet wins, legacy projects derive it
+ * from the labels. Both paths come from the shared MooreCore parser.
+ */
+function alphabetSymbols() {
+  const api = window.MooreCore || {};
+  if (typeof api.alphabetOf === 'function') {
+    return api.alphabetOf({ alphabet: appState.alphabet, transitions: appState.transitions });
+  }
+  return [];
+}
+
+function transitionSymbols(transition) {
+  const api = window.MooreCore || {};
+  if (typeof api.expandSymbols === 'function') return api.expandSymbols(transition && transition.label);
+  return String((transition && transition.label) || '')
+    .split(/[,/]/)
+    .map(part => part.trim())
+    .filter(Boolean);
+}
+
 function renderMooreTable() {
   const content = document.getElementById('table-modal-content');
   if (!content) return;
@@ -495,16 +516,7 @@ function renderMooreTable() {
     content.innerHTML = '<div class="text-xs text-slate-400 py-6 text-center">El diagrama no tiene estados para tabular</div>';
     return;
   }
-  const alphabet = new Set();
-  appState.transitions.forEach(t => {
-    if (t.label) {
-      String(t.label).split(/[,/]/).forEach(item => {
-        const trimmed = item.trim();
-        if (trimmed) alphabet.add(trimmed);
-      });
-    }
-  });
-  const inputs = Array.from(alphabet).sort();
+  const inputs = alphabetSymbols();
   if (inputs.length === 0) inputs.push('0', '1');
 
   let html = `<table class="w-full text-xs border-collapse border border-slate-200 dark:border-slate-800">
@@ -524,7 +536,7 @@ function renderMooreTable() {
       ${inputs.map(inp => {
         const matchTrans = appState.transitions.filter(t => {
           if (t.from !== s.id) return false;
-          return String(t.label || '').split(/[,/]/).map(item => item.trim()).includes(inp);
+          return transitionSymbols(t).includes(inp);
         });
         const targetNames = matchTrans.map(t => stateMap.get(t.to)?.name || '?').join(', ') || '—';
         return `<td class="p-2 border border-slate-200 dark:border-slate-700 font-mono text-center">${escapeHtml(targetNames)}</td>`;
@@ -546,11 +558,12 @@ function openDraft(id, fit) {
   const d = drafts.items[id];
   if (!d) return;
   drafts.currentId = id;
-  const norm = normalizeProjectData(d.states, d.transitions, d.annotations, d.savedViews);
+  const norm = normalizeProjectData(d.states, d.transitions, d.annotations, d.savedViews, d.alphabet);
   appState.states = norm.states;
   appState.transitions = norm.transitions;
   appState.annotations = norm.annotations;
   appState.savedViews = norm.savedViews;
+  appState.alphabet = norm.alphabet;
   appState.view = d.view || { x: 0, y: 0, scale: 1 };
   rebuildStateMap();
   geometryCache.clear();
@@ -561,14 +574,15 @@ function openDraft(id, fit) {
   clearSelection();
   pushHistoryStep('Abrir borrador');
   scheduleRender();
+  if (typeof renderAlphabetUI === 'function') renderAlphabetUI();
   if (fit) fitDiagramToScreen();
   persistDrafts();
 }
 
-function createDraft(name, states, transitions, annotations, savedViews) {
+function createDraft(name, states, transitions, annotations, savedViews, alphabet) {
   flushDraft();
   const id = uid('dr');
-  const norm = normalizeProjectData(states, transitions, annotations, savedViews);
+  const norm = normalizeProjectData(states, transitions, annotations, savedViews, alphabet);
   drafts.items[id] = {
     id,
     name: name || `Borrador ${Object.keys(drafts.items).length + 1}`,
@@ -577,6 +591,7 @@ function createDraft(name, states, transitions, annotations, savedViews) {
     transitions: norm.transitions,
     annotations: norm.annotations,
     savedViews: norm.savedViews,
+    alphabet: norm.alphabet,
     view: { x: 0, y: 0, scale: 1 }
   };
   openDraft(id, true);
@@ -866,24 +881,14 @@ function initModalsUI() {
         return;
       }
 
-      const alphabetSet = new Set();
-      appState.transitions.forEach(t => {
-        if (t.label) {
-          String(t.label).split(/[,/]/).forEach(item => {
-            const trimmed = item.trim();
-            if (trimmed) alphabetSet.add(trimmed);
-          });
-        }
-      });
-      const alphabet = Array.from(alphabetSet).sort();
+      const alphabet = alphabetSymbols();
       if (!alphabet.length) alphabet.push('0', '1');
 
       const rows = appState.states.map(s => {
         const nextCols = alphabet.map(inp => {
           const tr = appState.transitions.find(t => {
             if (t.from !== s.id) return false;
-            const labels = String(t.label || '').split(/[,/]/).map(x => x.trim());
-            return labels.includes(inp);
+            return transitionSymbols(t).includes(inp);
           });
           if (!tr) return '-';
           const target = appState.states.find(st => st.id === tr.to);

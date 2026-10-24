@@ -10,14 +10,17 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (root) {
   'use strict';
 
-  if (!root.MooreCore && typeof require === 'function') {
+  // Required in CommonJS tests; skipped in the browser bundle.
+  if (typeof require === 'function') {
     try { require('./schema.js'); } catch (error) { /* browser or bundled */ }
     try { require('./sanitize.js'); } catch (error) { /* browser or bundled */ }
+    try { require('./symbols.js'); } catch (error) { /* browser or bundled */ }
   }
 
   const C = root.MooreCore || {};
   const {
     LIMITS, cleanText, cleanId, cleanColor, cleanBoolean, clamp, isPlainObject,
+    normalizeAlphabet, symbolsInUse, sortSymbols,
     SCHEMA_VERSION = 1
   } = C;
 
@@ -239,6 +242,33 @@
       pushWarning(warnings, `${droppedTransitions} flecha(s) descartada(s) por apuntar a estados inexistentes.`);
     }
 
+    /* ---------------- Alphabet (Σ) ---------------- */
+    // schemaVersion 2 declares the alphabet. Older files derive it from the
+    // labels, which is exactly the legacy behaviour, but now it is stored.
+    const declaredAlphabet = Array.isArray(raw.alphabet) ? raw.alphabet : null;
+    let alphabet = [];
+
+    if (declaredAlphabet) {
+      const normalized = normalizeAlphabet(declaredAlphabet, { maxSymbols: LIMITS.alphabet });
+      alphabet = normalized.symbols;
+      if (normalized.dropped > 0) {
+        pushWarning(warnings, `${normalized.dropped} símbolo(s) del alfabeto descartado(s) por estar vacíos, repetidos o exceder el límite de ${LIMITS.alphabet}.`);
+      }
+    } else {
+      alphabet = sortSymbols(symbolsInUse({ transitions: transitions }));
+      // Legacy files are already covered by the schema migration warning; only
+      // flag the missing field when the file claims to be on schema 2+.
+      if (alphabet.length && schemaVersion >= 2) {
+        pushWarning(warnings, `El archivo no declara alfabeto Σ: se derivó de las etiquetas (${alphabet.length} símbolos).`);
+      }
+    }
+
+    const declaredSet = new Set(alphabet);
+    const outside = sortSymbols(symbolsInUse({ transitions: transitions }).filter(symbol => !declaredSet.has(symbol)));
+    if (outside.length) {
+      pushWarning(warnings, `${outside.length} símbolo(s) usado(s) en etiquetas pero fuera de Σ: ${outside.slice(0, 8).join(', ')}${outside.length > 8 ? '…' : ''}.`);
+    }
+
     /* ---------------- Annotations ---------------- */
     const annIdMap = new Map();
     const usedAnnIds = new Set();
@@ -327,12 +357,13 @@
       ok: true,
       errors,
       warnings,
-      data: { states, transitions, annotations, savedViews },
+      data: { states, transitions, annotations, savedViews, alphabet },
       stats: {
         states: states.length,
         transitions: transitions.length,
         annotations: annotations.length,
         savedViews: savedViews.length,
+        alphabet: alphabet.length,
         schemaVersion: CURRENT_SCHEMA_VERSION,
         migratedFrom: schemaVersion < CURRENT_SCHEMA_VERSION ? schemaVersion : null,
         droppedTransitions,

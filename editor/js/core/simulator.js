@@ -3,24 +3,47 @@
  * Pure function: takes a project and a word, returns a trace without mutating state.
  */
 (function (root, factory) {
-  const api = factory();
+  const api = factory(root);
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.MooreCore = Object.assign(root.MooreCore || {}, api);
-})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (root) {
   'use strict';
 
-  function symbolsOf(label) {
-    return String(label === undefined || label === null ? '' : label)
-      .split(/[,/]/)
-      .map(part => part.trim())
-      .filter(Boolean);
+  // Required in CommonJS tests; skipped in the browser bundle.
+  if (typeof require === 'function') {
+    try { require('./symbols.js'); } catch (error) { /* browser or bundled */ }
   }
 
-  function tokenizeWord(word) {
+  const C = root.MooreCore || {};
+  const { expandSymbols, normalizeAlphabet } = C;
+
+  function symbolsOf(label) {
+    return expandSymbols(label);
+  }
+
+  function tokenizeWord(word, alphabet) {
     const text = String(word === undefined || word === null ? '' : word).trim();
     if (!text) return [];
     if (/[\s,]/.test(text)) return text.split(/[\s,]+/).filter(Boolean);
-    return Array.from(text);
+    // Declared multi-character symbols are matched greedily (longest first).
+    const multi = (Array.isArray(alphabet) ? alphabet : [])
+      .filter(symbol => typeof symbol === 'string' && symbol.length > 1)
+      .sort((a, b) => b.length - a.length);
+    if (!multi.length) return Array.from(text);
+
+    const tokens = [];
+    let index = 0;
+    while (index < text.length) {
+      const match = multi.find(symbol => text.startsWith(symbol, index));
+      if (match) {
+        tokens.push(match);
+        index += match.length;
+      } else {
+        tokens.push(text[index]);
+        index += 1;
+      }
+    }
+    return tokens;
   }
 
   function stateLabel(state) {
@@ -31,7 +54,10 @@
   function simulateMoore(project, word) {
     const states = Array.isArray(project && project.states) ? project.states : [];
     const transitions = Array.isArray(project && project.transitions) ? project.transitions : [];
-    const tokens = tokenizeWord(word);
+    const declaredAlphabet = project && Array.isArray(project.alphabet)
+      ? normalizeAlphabet(project.alphabet).symbols
+      : [];
+    const tokens = tokenizeWord(word, declaredAlphabet);
 
     if (!states.length) {
       return failure('no-states', 'El diagrama no tiene estados para simular.', tokens);
@@ -46,6 +72,23 @@
     }
     if (initialStates.length > 1) {
       return failure('multiple-initial', `Hay ${initialStates.length} estados iniciales; la simulación necesita uno solo.`, tokens);
+    }
+
+    if (declaredAlphabet.length) {
+      const declared = new Set(declaredAlphabet);
+      for (let index = 0; index < tokens.length; index++) {
+        if (!declared.has(tokens[index])) {
+          return {
+            ...failure(
+              'symbol-not-in-alphabet',
+              `La entrada "${tokens[index]}" (posición ${index + 1}) no pertenece a Σ = {${declaredAlphabet.join(', ')}}.`,
+              tokens
+            ),
+            at: index,
+            token: tokens[index]
+          };
+        }
+      }
     }
 
     let current = initialStates[0];

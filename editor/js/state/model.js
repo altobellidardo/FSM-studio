@@ -36,6 +36,20 @@ const escapeHtml = (window.MooreCore && window.MooreCore.escapeHtml)
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#39;');
 
+function coreSymbols() {
+  return window.MooreCore || {};
+}
+
+function normalizeAlphabetList(value, transitions) {
+  const { normalizeAlphabet, sortSymbols, symbolsInUse } = coreSymbols();
+  const declared = Array.isArray(value) && normalizeAlphabet
+    ? normalizeAlphabet(value).symbols
+    : [];
+  if (declared.length) return declared;
+  if (!sortSymbols || !symbolsInUse) return [];
+  return sortSymbols(symbolsInUse({ transitions: Array.isArray(transitions) ? transitions : [] }));
+}
+
 function uid(prefix = 'id') {
   return `${prefix}_${Math.random().toString(36).substr(2, 9)}`;
 }
@@ -73,7 +87,8 @@ const appState = {
   states: [],
   transitions: [],
   annotations: [],
-  savedViews: []
+  savedViews: [],
+  alphabet: []
 };
 
 const stateMap = new Map();
@@ -82,7 +97,7 @@ function rebuildStateMap() {
   appState.states.forEach(s => stateMap.set(s.id, s));
 }
 
-function normalizeProjectData(states = [], transitions = [], annotations = [], savedViews = []) {
+function normalizeProjectData(states = [], transitions = [], annotations = [], savedViews = [], alphabet = null) {
   const normStates = (states || []).map((s, idx) => ({
     id: s.id || uid('st'),
     name: s.name !== undefined ? String(s.name) : `q${idx}`,
@@ -148,6 +163,7 @@ function normalizeProjectData(states = [], transitions = [], annotations = [], s
     states: normStates,
     transitions: normTransitions,
     annotations: normAnnotations,
-    savedViews: normSavedViews
+    savedViews: normSavedViews,
+    alphabet: normalizeAlphabetList(alphabet, normTransitions)
   };
 }

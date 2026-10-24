@@ -190,6 +190,7 @@ function flushDraft() {
   d.transitions = appState.transitions;
   d.annotations = appState.annotations;
   d.savedViews = appState.savedViews;
+  d.alphabet = appState.alphabet;
   d.view = appState.view;
   d.updated = Date.now();
   persistDrafts();

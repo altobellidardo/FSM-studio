@@ -106,6 +106,17 @@
           <div class="h-px bg-slate-200 dark:bg-slate-800 my-1"></div>
           <div class="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Análisis Formal de Moore</div>
 
+          <button id="btn-open-alphabet" title="Definir el alfabeto de entrada Σ" class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition text-left">
+            <i data-lucide="sigma" class="w-4 h-4 text-sky-600 dark:text-sky-400 shrink-0"></i>
+            <div class="flex-1">
+              <div class="flex items-center gap-1.5">
+                <span>Alfabeto Σ</span>
+                <span id="alphabet-badge" class="px-1.5 py-0.5 rounded-md bg-sky-100 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 text-[10px] font-mono leading-none">0</span>
+              </div>
+              <div class="text-[10px] font-normal text-slate-400">Entradas posibles, editables en todo momento</div>
+            </div>
+          </button>
+
           <button id="btn-open-validator" title="Validar la máquina de Moore" class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition text-left">
             <i data-lucide="shield-check" class="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0"></i>
             <div>
@@ -547,6 +558,7 @@
       <div>
         <label class="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">Condición de entrada</label>
         <input type="text" id="inp-trans-label" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-mono font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-800 dark:text-slate-100" placeholder="ej. 0, 1 o 0/1" />
+        <div id="trans-alphabet-palette" class="mt-2 hidden"></div>
       </div>
 
       <!-- Actions: Straighten & Reverse -->
@@ -1187,8 +1199,50 @@
   </div>
 
 
+  <div id="alphabet-modal" class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm items-center justify-center p-4">
+    <div class="w-full max-w-lg max-h-[85vh] flex flex-col rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl">
+      <div class="flex items-center justify-between px-4 py-3 border-b border-slate-200 dark:border-slate-800">
+        <div class="flex items-center gap-2">
+          <span class="w-3 h-3 rounded-full bg-sky-500"></span>
+          <h3 class="text-sm font-bold text-slate-800 dark:text-slate-100">Alfabeto de entrada Σ</h3>
+        </div>
+        <button id="alphabet-close" class="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+
+      <div class="px-4 py-3 border-b border-slate-200 dark:border-slate-800 space-y-2">
+        <label for="inp-alphabet-add" class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400">Agregar símbolos</label>
+        <div class="flex gap-2">
+          <input id="inp-alphabet-add" type="text" placeholder="ej. 2-9 o a, b, c" class="flex-1 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-mono text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <button id="alphabet-add-btn" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 transition">Agregar</button>
+        </div>
+        <p id="alphabet-preview" class="text-[10px] text-slate-400 dark:text-slate-500">Aceptá rangos inclusivos: <span class="font-mono">2-9</span> o <span class="font-mono">a-c</span>. También podés pegar <span class="font-mono">0,1,2</span>.</p>
+      </div>
+
+      <div class="flex-1 overflow-y-auto custom-scroll px-4 py-3 space-y-3">
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Símbolos declarados</span>
+            <span id="alphabet-count" class="text-[10px] font-mono text-slate-400">0</span>
+          </div>
+          <div id="alphabet-chips" class="flex flex-wrap items-center gap-1.5 min-h-[34px] rounded-xl border border-dashed border-slate-200 dark:border-slate-700 p-2"></div>
+        </div>
+        <div id="alphabet-undeclared" class="hidden rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-950/40 dark:border-amber-800 px-3 py-2 text-[11px] text-amber-800 dark:text-amber-300"></div>
+      </div>
+
+      <div class="flex items-center justify-between gap-2 px-4 py-3 border-t border-slate-200 dark:border-slate-800">
+        <div class="flex items-center gap-2">
+          <button id="alphabet-derive" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold hover:bg-slate-200 dark:hover:bg-slate-700 transition" title="Tomar los símbolos que ya usan las flechas">Derivar del diagrama</button>
+          <button id="alphabet-clear" class="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">Limpiar</button>
+        </div>
+        <button id="alphabet-done" class="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+
   <script src="./js/core/sanitize.js"></script>
   <script src="./js/core/schema.js"></script>
+  <script src="./js/core/symbols.js"></script>
   <script src="./js/core/import.js"></script>
   <script src="./js/core/serialize.js"></script>
   <script src="./js/core/validator.js"></script>
@@ -1202,6 +1256,7 @@
   <script src="./js/diagram/renderer.js"></script>
   <script src="./js/diagram/minimap.js"></script>
   <script src="./js/ui/color-picker.js"></script>
+  <script src="./js/ui/alphabet.js"></script>
   <script src="./js/ui/inspector.js"></script>
   <script src="./js/ui/export.js"></script>
   <script src="./js/ui/modals.js"></script>

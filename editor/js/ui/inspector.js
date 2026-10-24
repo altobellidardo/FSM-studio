@@ -121,6 +121,7 @@ function syncInspectorUI() {
   inspTrans.classList.add('hidden');
   inspAnn.classList.add('hidden');
   inspMulti.classList.add('hidden');
+  if (typeof renderTransitionAlphabetPalette === 'function') renderTransitionAlphabetPalette();
 
   const totalSelected = appState.selIds.size + appState.selTransIds.size + appState.selAnnIds.size;
 
@@ -315,6 +316,7 @@ function syncInspectorUI() {
     if (!tr) return;
     inspTrans.classList.remove('hidden');
     document.getElementById('inp-trans-label').value = tr.label || '';
+    if (typeof renderTransitionAlphabetPalette === 'function') renderTransitionAlphabetPalette();
 
     const curWidth = tr.strokeWidth || 2.5;
     document.getElementById('rng-trans-width').value = curWidth;

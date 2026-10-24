@@ -19,6 +19,8 @@
     name: 160,
     output: 160,
     label: 240,
+    symbol: 16,
+    alphabet: 64,
     title: 240,
     text: 4000,
     viewName: 160,

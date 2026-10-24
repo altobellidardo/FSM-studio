@@ -3,17 +3,22 @@
  * Pure function: never mutates the project, never touches the DOM.
  */
 (function (root, factory) {
-  const api = factory();
+  const api = factory(root);
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.MooreCore = Object.assign(root.MooreCore || {}, api);
-})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (root) {
   'use strict';
 
+  // Required in CommonJS tests; skipped in the browser bundle.
+  if (typeof require === 'function') {
+    try { require('./symbols.js'); } catch (error) { /* browser or bundled */ }
+  }
+
+  const C = root.MooreCore || {};
+  const { expandSymbols, normalizeAlphabet, sortSymbols, symbolsInUse } = C;
+
   function stringsOf(value) {
-    return String(value === undefined || value === null ? '' : value)
-      .split(/[,/]/)
-      .map(part => part.trim())
-      .filter(Boolean);
+    return expandSymbols(value);
   }
 
   function labelOf(state, index) {
@@ -107,7 +112,23 @@
       });
     }
 
-    const alphabet = Array.from(alphabetSet).sort();
+    // Σ is authoritative when declared (schemaVersion 2). Legacy projects
+    // without it keep deriving the alphabet from the labels.
+    const declaredAlphabet = project && Array.isArray(project.alphabet)
+      ? normalizeAlphabet(project.alphabet).symbols
+      : [];
+    const alphabet = declaredAlphabet.length ? declaredAlphabet : sortSymbols(Array.from(alphabetSet));
+    const declaredSet = new Set(alphabet);
+
+    const outside = sortSymbols(symbolsInUse(project).filter(symbol => !declaredSet.has(symbol)));
+    if (outside.length) {
+      const shown = outside.slice(0, 8).join(', ') + (outside.length > 8 ? '…' : '');
+      warnings.push({
+        severity: 'warning',
+        code: 'symbol-outside-alphabet',
+        message: `${outside.length} símbolo(s) usado(s) en flechas no pertenecen a Σ: ${shown}.`
+      });
+    }
     const initialStates = states.filter(state => state && state.isInitial);
     if (initialStates.length === 0) {
       errors.push({
@@ -229,6 +250,7 @@
         transitions: transitions.length,
         annotations: annotations.length,
         alphabet,
+        alphabetDeclared: declaredAlphabet.length > 0,
         initialStates: initialStates.length,
         reachable: reachable.size,
         finals: states.filter(state => state && state.isFinal).length,

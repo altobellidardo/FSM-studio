@@ -12,6 +12,7 @@ editor/
   js/core/            Pure logic, testable without a browser
     sanitize.js       Escaping, text/id/color/number sanitizers
     schema.js         Shared APP_VERSION / SCHEMA_VERSION constants
+    symbols.js        Label/symbol parser: ranges, natural order, Σ helpers
     import.js         Safe .moore.json parser, schema checks and normalizer
     serialize.js      Versioned project serializer
     validator.js      Moore structural validator
@@ -59,13 +60,38 @@ internet access.
 Exported `.moore.json` files include:
 
 - `app` and `format` identifiers.
-- `schemaVersion`: the JSON shape version, currently `1`.
+- `schemaVersion`: the JSON shape version, currently `2`.
 - `version`: the user-facing MooreStudio version.
+- `alphabet`: the declared input alphabet Σ, in the order used by tables and
+  reports.
 - `exportedAt` / `timestamp`, plus the project arrays.
 
 When importing, files without `schemaVersion` are treated as legacy and migrated
 through the normalizer. Files with a newer `schemaVersion` are rejected with a
 clear message instead of being silently modified.
+
+Schema 2 adds `alphabet`. Opening a schema 1 file derives Σ from the transition
+labels, which is exactly what the editor did implicitly before, and stores it so
+the table keeps stable columns afterwards.
+
+### Alphabet and labels
+
+Σ is authoritative: it defines the table columns, the completeness checks and
+the symbols offered in the transition inspector. It can be edited at any time
+from **Herramientas → Alfabeto Σ**.
+
+Transition labels are separated by `,` or `/` and accept inclusive ranges:
+
+```
+2-9            -> 2, 3, 4, 5, 6, 7, 8, 9
+a-c, x         -> a, b, c, x
+0/1            -> 0, 1
+```
+
+Ranges only expand when both ends are digits or same-case single letters;
+anything else stays a literal symbol. Expansion is capped at 512 symbols and Σ is
+capped at 64. Labels keep the compact text (`2-9`) on the canvas; expansion
+happens only when analysing, tabulating or simulating.
 
 E2E runs against `MooreStudio.min.html` by default. To test another build:
 
@@ -86,6 +112,8 @@ bun run test:e2e -- MooreStudio.offline.html
 - Batch annotation editor (fill, stroke, font size) and mixed-value indicators
   for states, transitions and annotations.
 - Subdiagram membership update now previews added/removed states before applying.
+- Declared alphabet Σ with range shorthand, live chip editing, undo/redo support
+  and tables that follow the declared order.
 - Ctrl+S saves the current draft; the header shows a relative save status.
 - Import and validation reports are rendered with DOM APIs/textContent, and the
   editor's HTML templates escape user-controlled names, outputs and labels.
