@@ -16,7 +16,7 @@ let broadcastChannel = null;
 try {
   if ('BroadcastChannel' in window) {
     broadcastChannel = new BroadcastChannel('moore_studio_channel');
-    broadcastChannel.onmessage = (ev) => {
+    broadcastChannel.onmessage = ev => {
       if (ev.data && ev.data.type === 'DRAFTS_UPDATED') {
         loadDraftsFromIDB(false);
       }
@@ -31,7 +31,7 @@ export function latestDraftId() {
 }
 
 export function initIndexedDB() {
-  return new Promise((resolve) => {
+  return new Promise(resolve => {
     try {
       if (!('indexedDB' in window) || !window.indexedDB) {
         dbInstance = null;
@@ -39,18 +39,24 @@ export function initIndexedDB() {
         return;
       }
       const req = indexedDB.open(DB_NAME, DB_VERSION);
-      req.onupgradeneeded = (e) => {
+      req.onupgradeneeded = e => {
         const db = e.target.result;
         if (!db.objectStoreNames.contains(STORE_NAME)) {
           db.createObjectStore(STORE_NAME, { keyPath: 'id' });
         }
       };
-      req.onsuccess = (e) => {
+      req.onsuccess = e => {
         dbInstance = e.target.result;
         resolve(dbInstance);
       };
-      req.onerror = () => { dbInstance = null; resolve(null); };
-      req.onblocked = () => { dbInstance = null; resolve(null); };
+      req.onerror = () => {
+        dbInstance = null;
+        resolve(null);
+      };
+      req.onblocked = () => {
+        dbInstance = null;
+        resolve(null);
+      };
     } catch {
       dbInstance = null;
       resolve(null);
@@ -73,7 +79,7 @@ export async function migrateLocalStorageToIDB() {
 }
 
 function saveDraftToIDB(draft) {
-  return new Promise((resolve) => {
+  return new Promise(resolve => {
     if (!dbInstance) {
       try {
         drafts.items[draft.id] = draft;
@@ -99,10 +105,12 @@ function saveDraftToIDB(draft) {
 }
 
 export function deleteDraftFromIDB(id) {
-  return new Promise((resolve) => {
+  return new Promise(resolve => {
     if (!dbInstance) {
       delete drafts.items[id];
-      try { localStorage.setItem('moore_studio_drafts_v2', JSON.stringify(drafts)); } catch {}
+      try {
+        localStorage.setItem('moore_studio_drafts_v2', JSON.stringify(drafts));
+      } catch {}
       resolve();
       return;
     }
@@ -114,14 +122,16 @@ export function deleteDraftFromIDB(id) {
       tx.onerror = () => resolve();
     } catch {
       delete drafts.items[id];
-      try { localStorage.setItem('moore_studio_drafts_v2', JSON.stringify(drafts)); } catch (_) {}
+      try {
+        localStorage.setItem('moore_studio_drafts_v2', JSON.stringify(drafts));
+      } catch (_) {}
       resolve();
     }
   });
 }
 
 export function loadDraftsFromIDB(renderUI = true) {
-  return new Promise((resolve) => {
+  return new Promise(resolve => {
     if (!dbInstance) {
       loadDraftsStoreFallback();
       if (renderUI && typeof renderProjectModal === 'function') renderProjectModal();
@@ -134,7 +144,9 @@ export function loadDraftsFromIDB(renderUI = true) {
       const req = store.getAll();
       req.onsuccess = () => {
         const items = {};
-        (req.result || []).forEach(d => { items[d.id] = d; });
+        (req.result || []).forEach(d => {
+          items[d.id] = d;
+        });
         drafts.items = items;
         if (!drafts.currentId || !drafts.items[drafts.currentId]) {
           drafts.currentId = latestDraftId();

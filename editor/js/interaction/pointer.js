@@ -1,28 +1,66 @@
 /*
  * MooreStudio - Multi-Touch, Mouse & Pointer Interaction Engine (Atomic & RAF)
  */
-import { computeTransitionGeometry, geometryCache, getCollapsedGroupPillBounds, getGroupMemberStates, isPointInsideBox, screenToWorld, snapValue, svg, tempConnectionLayer } from '../diagram/geometry.js';
+import {
+  computeTransitionGeometry,
+  geometryCache,
+  getCollapsedGroupPillBounds,
+  getGroupMemberStates,
+  isPointInsideBox,
+  screenToWorld,
+  snapValue,
+  svg,
+  tempConnectionLayer
+} from '../diagram/geometry.js';
 import { computeSmartGuides, renderSmartGuides, setActiveGuides } from '../diagram/guides.js';
 import { scheduleRender, updateViewportTransform } from '../diagram/renderer.js';
-import { abortHistoryTransaction, beginHistoryTransaction, commitHistoryTransaction, pushHistoryStep } from '../state/history.js';
+import {
+  abortHistoryTransaction,
+  beginHistoryTransaction,
+  commitHistoryTransaction,
+  pushHistoryStep
+} from '../state/history.js';
 import { appState, stateMap } from '../state/model.js';
 import { applyEyedropperHex, closeColorPicker, stopCanvasEyedropper } from '../ui/color-picker.js';
-import { clearSelection, selectAnnotation, selectState, selectTransition, toggleAnnotation, toggleState, toggleTransition } from '../ui/inspector.js';
-import { createNewStateAt, handleConnectStateTap, openAnnotationInlineEditor, openGroupTitleInlineEditor, openLabelEditor, toggleGroupFold } from '../ui/modals.js';
+import {
+  clearSelection,
+  selectAnnotation,
+  selectState,
+  selectTransition,
+  toggleAnnotation,
+  toggleState,
+  toggleTransition
+} from '../ui/inspector.js';
+import {
+  createNewStateAt,
+  handleConnectStateTap,
+  openAnnotationInlineEditor,
+  openGroupTitleInlineEditor,
+  openLabelEditor,
+  toggleGroupFold
+} from '../ui/modals.js';
 import { closeContextMenu, openContextMenu } from './context-menu.js';
 
 const DRAG_THRESHOLD_PX = 5;
 const DRAG_THRESHOLD_ACTIONS = new Set([
-  'move-state', 'move-ann', 'resize-state', 'resize-ann', 'resize-label',
-  'label-drag', 'curve-handle', 'marquee'
+  'move-state',
+  'move-ann',
+  'resize-state',
+  'resize-ann',
+  'resize-label',
+  'label-drag',
+  'curve-handle',
+  'marquee'
 ]);
 
 export function isTabletDevice() {
   if (appState.tabletModeOverride !== undefined) return appState.tabletModeOverride;
-  const hasTouch = (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0) || ('ontouchstart' in window);
+  const hasTouch = (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0) || 'ontouchstart' in window;
   if (!hasTouch) return false;
-  const ua = (typeof navigator !== 'undefined' && navigator.userAgent) ? navigator.userAgent : '';
-  const isIPad = /iPad/i.test(ua) || (typeof navigator !== 'undefined' && navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const ua = typeof navigator !== 'undefined' && navigator.userAgent ? navigator.userAgent : '';
+  const isIPad =
+    /iPad/i.test(ua) ||
+    (typeof navigator !== 'undefined' && navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const isAndroidTablet = /Android/i.test(ua) && !/Mobile/i.test(ua);
   const isTabletUA = /Tablet|Silk|PlayBook/i.test(ua);
   const minDim = Math.min(window.screen?.width || window.innerWidth, window.screen?.height || window.innerHeight);
@@ -33,7 +71,7 @@ export function isTabletDevice() {
 export function syncTabletModeUI() {
   const btn = document.getElementById('btn-tablet-mode');
   const sep = document.getElementById('sep-tablet-mode');
-  const hasTouch = (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0) || ('ontouchstart' in window);
+  const hasTouch = (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0) || 'ontouchstart' in window;
   if (!btn) return;
   if (hasTouch || appState.tabletModeOverride !== undefined || appState.tabletMode) {
     btn.classList.remove('hidden');
@@ -74,7 +112,8 @@ const gestureState = {
 
 function getTwoPointerMetrics() {
   const pts = Array.from(activePointers.values());
-  const p1 = pts[0], p2 = pts[1];
+  const p1 = pts[0],
+    p2 = pts[1];
   const dist = Math.hypot(p2.clientX - p1.clientX, p2.clientY - p1.clientY);
   const midX = (p1.clientX + p2.clientX) / 2;
   const midY = (p1.clientY + p2.clientY) / 2;
@@ -82,10 +121,7 @@ function getTwoPointerMetrics() {
 }
 
 function dragThresholdPassed(e) {
-  return Math.hypot(
-    e.clientX - gestureState.startClientX,
-    e.clientY - gestureState.startClientY
-  ) >= DRAG_THRESHOLD_PX;
+  return Math.hypot(e.clientX - gestureState.startClientX, e.clientY - gestureState.startClientY) >= DRAG_THRESHOLD_PX;
 }
 
 function onPointerDown(e) {
@@ -307,7 +343,6 @@ function onPointerDown(e) {
     gestureState.dragOffsetY = worldPt.y - st.y;
     gestureState.group = appState.states.filter(s => appState.selIds.has(s.id)).map(s => ({ s, x: s.x, y: s.y }));
     gestureState.anchor = { x: st.x, y: st.y };
-
   } else if (transId) {
     const now = Date.now();
     const dbl = gestureState.lastTap.id === transId && now - gestureState.lastTap.t < 350;
@@ -340,7 +375,6 @@ function onPointerDown(e) {
       gestureState.dragAction = 'curve-handle';
       gestureState.dragTargetId = transId;
     }
-
   } else if (annId) {
     const ann = appState.annotations.find(a => a.id === annId);
     if (additive) {
@@ -373,11 +407,12 @@ function onPointerDown(e) {
 
       if (ann.type === 'group-box') {
         const containedStates = getGroupMemberStates(ann).map(s => ({ item: s, x: s.x, y: s.y, isState: true }));
-        const containedAnns = appState.annotations.filter(a => a.id !== ann.id && isPointInsideBox(a.x, a.y, ann)).map(a => ({ item: a, x: a.x, y: a.y, isState: false }));
+        const containedAnns = appState.annotations
+          .filter(a => a.id !== ann.id && isPointInsideBox(a.x, a.y, ann))
+          .map(a => ({ item: a, x: a.x, y: a.y, isState: false }));
         gestureState.group = [...containedStates, ...containedAnns];
       }
     }
-
   } else if (additive) {
     gestureState.dragAction = 'marquee';
     gestureState.marquee = {
@@ -405,7 +440,8 @@ function onPointerMove(e) {
     const scaleFactor = dist / gestureState.initialPinchDist;
     const newScale = Math.min(3.5, Math.max(0.2, gestureState.initialScale * scaleFactor));
     const rect = svg.getBoundingClientRect();
-    const sx = midX - rect.left, sy = midY - rect.top;
+    const sx = midX - rect.left,
+      sy = midY - rect.top;
 
     appState.view.scale = newScale;
     appState.view.x = sx - gestureState.initialMidWorld.x * newScale;
@@ -416,9 +452,7 @@ function onPointerMove(e) {
 
   if (!gestureState.dragAction) return;
 
-  if (!gestureState.hasMoved &&
-      DRAG_THRESHOLD_ACTIONS.has(gestureState.dragAction) &&
-      !dragThresholdPassed(e)) {
+  if (!gestureState.hasMoved && DRAG_THRESHOLD_ACTIONS.has(gestureState.dragAction) && !dragThresholdPassed(e)) {
     return;
   }
 
@@ -458,8 +492,12 @@ function onPointerMove(e) {
     ny = snapValue(snappedY);
 
     if (gestureState.group && gestureState.group.length > 1) {
-      const ddx = nx - gestureState.anchor.x, ddy = ny - gestureState.anchor.y;
-      gestureState.group.forEach(o => { o.s.x = o.x + ddx; o.s.y = o.y + ddy; });
+      const ddx = nx - gestureState.anchor.x,
+        ddy = ny - gestureState.anchor.y;
+      gestureState.group.forEach(o => {
+        o.s.x = o.x + ddx;
+        o.s.y = o.y + ddy;
+      });
     } else {
       st.x = nx;
       st.y = ny;

@@ -7,7 +7,14 @@ import { scheduleRender } from '../diagram/renderer.js';
 import { pushHistoryStep } from '../state/history.js';
 import { appState, stateMap } from '../state/model.js';
 import { deleteSelectedElements, selectAnnotation, selectState, selectTransition } from '../ui/inspector.js';
-import { createNewStateAt, fitDiagramToScreen, handleConnectStateTap, insertAnnotationAt, openLabelEditor, toggleGroupFold } from '../ui/modals.js';
+import {
+  createNewStateAt,
+  fitDiagramToScreen,
+  handleConnectStateTap,
+  insertAnnotationAt,
+  openLabelEditor,
+  toggleGroupFold
+} from '../ui/modals.js';
 import { setMode } from './shortcuts.js';
 
 const contextMenu = document.getElementById('context-menu');
@@ -58,7 +65,6 @@ export function openContextMenu({ clientX, clientY, worldX, worldY, stateId, tra
       danger: true,
       action: () => deleteSelectedElements()
     });
-
   } else if (transId) {
     selectTransition(transId);
     items.push({
@@ -84,7 +90,6 @@ export function openContextMenu({ clientX, clientY, worldX, worldY, stateId, tra
       danger: true,
       action: () => deleteSelectedElements()
     });
-
   } else if (annId) {
     selectAnnotation(annId);
     const ann = appState.annotations.find(a => a.id === annId);
@@ -101,7 +106,6 @@ export function openContextMenu({ clientX, clientY, worldX, worldY, stateId, tra
       danger: true,
       action: () => deleteSelectedElements()
     });
-
   } else {
     items.push({
       label: 'Nuevo Estado Aquí',
@@ -145,7 +149,9 @@ export function openContextMenu({ clientX, clientY, worldX, worldY, stateId, tra
     }
     const btn = document.createElement('button');
     btn.className = `w-full flex items-center gap-2 px-2.5 py-1.5 rounded-xl text-left transition ${
-      it.danger ? 'text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40' : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
+      it.danger
+        ? 'text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40'
+        : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
     }`;
     btn.innerHTML = `<i data-lucide="${escapeHtml(it.icon)}" class="w-4 h-4 shrink-0"></i><span>${escapeHtml(it.label)}</span>`;
     btn.addEventListener('click', () => {

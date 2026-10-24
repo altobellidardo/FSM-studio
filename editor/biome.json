@@ -4,7 +4,10 @@
     "includes": ["js/**", "scripts/**", "tests/**", "css/**", "package.json"]
   },
   "formatter": {
-    "enabled": false
+    "enabled": true,
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineWidth": 120
   },
   "linter": {
     "enabled": true,
@@ -23,7 +26,9 @@
     "globals": ["Bun"],
     "formatter": {
       "quoteStyle": "single",
-      "semicolons": "always"
+      "semicolons": "always",
+      "arrowParentheses": "asNeeded",
+      "trailingCommas": "none"
     }
   }
 }

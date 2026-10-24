@@ -80,10 +80,7 @@ const csvCell = value => `"${String(value).replace(/"/g, '""')}"`;
  */
 export function tableToCsv(table) {
   const headers = ['Estado Actual', 'Salida (Moore)', ...table.alphabet.map(symbol => `Entrada ${symbol}`)];
-  const lines = [
-    headers,
-    ...table.rows.map(row => [row.displayName, row.output, ...row.next.map(formatTableCell)])
-  ];
+  const lines = [headers, ...table.rows.map(row => [row.displayName, row.output, ...row.next.map(formatTableCell)])];
 
   return lines.map(cells => cells.map(csvCell).join(',')).join('\n');
 }
@@ -116,16 +113,14 @@ export function tableToMarkdown(table) {
 export function tableToLatex(table) {
   const BS = '\\';
   const columns = 'l' + 'c'.repeat(table.alphabet.length + 1);
-  const headers = [
-    'Estado $Q$',
-    `Salida $${BS}lambda$`,
-    ...table.alphabet.map(symbol => `$${BS}delta(q, ${symbol})$`)
-  ];
+  const headers = ['Estado $Q$', `Salida $${BS}lambda$`, ...table.alphabet.map(symbol => `$${BS}delta(q, ${symbol})$`)];
 
-  const body = table.rows.map(row => {
-    const state = row.displayName.replace('→', `$${BS}rightarrow$`).replace(/\*/g, `$^*$`);
-    return `${state} & ${[row.output, ...row.next.map(formatTableCell)].join(' & ')} ${BS}${BS}`;
-  }).join('\n  ');
+  const body = table.rows
+    .map(row => {
+      const state = row.displayName.replace('→', `$${BS}rightarrow$`).replace(/\*/g, `$^*$`);
+      return `${state} & ${[row.output, ...row.next.map(formatTableCell)].join(' & ')} ${BS}${BS}`;
+    })
+    .join('\n  ');
 
   return [
     `${BS}begin{tabular}{|${columns.split('').join('|')}|}`,

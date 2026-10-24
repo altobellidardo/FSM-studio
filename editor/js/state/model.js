@@ -4,12 +4,28 @@
 import * as core from '../core/index.js';
 
 export const FILL_SWATCHES = [
-  '#FFFFFF', '#F8FAFC', '#EFF6FF', '#EEF2FF', '#F0FDF4',
-  '#FEFCE8', '#FFF7ED', '#FEF2F2', '#FDF4FF', '#F0FDFA'
+  '#FFFFFF',
+  '#F8FAFC',
+  '#EFF6FF',
+  '#EEF2FF',
+  '#F0FDF4',
+  '#FEFCE8',
+  '#FFF7ED',
+  '#FEF2F2',
+  '#FDF4FF',
+  '#F0FDFA'
 ];
 export const STROKE_AND_ARROW_SWATCHES = [
-  '#0F172A', '#334155', '#2563EB', '#4F46E5', '#7C3AED',
-  '#DB2777', '#DC2626', '#EA580C', '#16A34A', '#0D9488'
+  '#0F172A',
+  '#334155',
+  '#2563EB',
+  '#4F46E5',
+  '#7C3AED',
+  '#DB2777',
+  '#DC2626',
+  '#EA580C',
+  '#16A34A',
+  '#0D9488'
 ];
 const FAV_COLORS_KEY = 'moore_studio_fav_colors';
 
@@ -36,9 +52,7 @@ function coreSymbols() {
 
 function normalizeAlphabetList(value, transitions) {
   const { normalizeAlphabet, sortSymbols, symbolsInUse } = coreSymbols();
-  const declared = Array.isArray(value) && normalizeAlphabet
-    ? normalizeAlphabet(value).symbols
-    : [];
+  const declared = Array.isArray(value) && normalizeAlphabet ? normalizeAlphabet(value).symbols : [];
   if (declared.length) return declared;
   if (!sortSymbols || !symbolsInUse) return [];
   return sortSymbols(symbolsInUse({ transitions: Array.isArray(transitions) ? transitions : [] }));
@@ -88,10 +102,18 @@ export const appState = {
 export const stateMap = new Map();
 export function rebuildStateMap() {
   stateMap.clear();
-  appState.states.forEach(s => { stateMap.set(s.id, s); });
+  appState.states.forEach(s => {
+    stateMap.set(s.id, s);
+  });
 }
 
-export function normalizeProjectData(states = [], transitions = [], annotations = [], savedViews = [], alphabet = null) {
+export function normalizeProjectData(
+  states = [],
+  transitions = [],
+  annotations = [],
+  savedViews = [],
+  alphabet = null
+) {
   const normStates = (states || []).map((s, idx) => ({
     id: s.id || uid('st'),
     name: s.name !== undefined ? String(s.name) : `q${idx}`,
@@ -137,7 +159,7 @@ export function normalizeProjectData(states = [], transitions = [], annotations 
     fill: a.fill || (a.type === 'sticky' ? '#FEF9C3' : a.type === 'group-box' ? 'rgba(99, 102, 241, 0.05)' : '#FFFFFF'),
     stroke: a.stroke || (a.type === 'sticky' ? '#FACC15' : a.type === 'group-box' ? '#6366F1' : '#64748B'),
     strokeWidth: typeof a.strokeWidth === 'number' ? a.strokeWidth : 1.5,
-    dashed: a.dashed !== undefined ? !!a.dashed : (a.type === 'group-box'),
+    dashed: a.dashed !== undefined ? !!a.dashed : a.type === 'group-box',
     fontSize: typeof a.fontSize === 'number' ? a.fontSize : 14,
     shapeType: ['rect', 'ellipse', 'diamond'].includes(a.shapeType) ? a.shapeType : 'rect',
     collapsed: !!a.collapsed,

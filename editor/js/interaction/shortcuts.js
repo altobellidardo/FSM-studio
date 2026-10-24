@@ -11,7 +11,21 @@ import { closeColorPicker } from '../ui/color-picker.js';
 import { showToast } from '../ui/dom.js';
 import { closeExportPreview } from '../ui/export.js';
 import { clearSelection, deleteSelectedElements, selectAllStates } from '../ui/inspector.js';
-import { closeConfirmModal, closeProject, closeSearchModal, closeTableModal, closeViewsModal, currentPresentationView, deleteSavedView, exitPresentationMode, fitDiagramToScreen, goToPresentationIndex, openPresentationMode, openSearchModal, togglePresentationFullscreen } from '../ui/modals.js';
+import {
+  closeConfirmModal,
+  closeProject,
+  closeSearchModal,
+  closeTableModal,
+  closeViewsModal,
+  currentPresentationView,
+  deleteSavedView,
+  exitPresentationMode,
+  fitDiagramToScreen,
+  goToPresentationIndex,
+  openPresentationMode,
+  openSearchModal,
+  togglePresentationFullscreen
+} from '../ui/modals.js';
 import { closeContextMenu } from './context-menu.js';
 
 let clipboardData = null;
@@ -20,7 +34,10 @@ let pasteCount = 0;
 function copySelection() {
   const states = appState.states.filter(s => appState.selIds.has(s.id));
   const anns = appState.annotations.filter(a => appState.selAnnIds.has(a.id));
-  if (!states.length && !anns.length) { showToast('Nada seleccionado para copiar'); return; }
+  if (!states.length && !anns.length) {
+    showToast('Nada seleccionado para copiar');
+    return;
+  }
   const ids = new Set(states.map(s => s.id));
   const trans = appState.transitions.filter(t => ids.has(t.from) && ids.has(t.to));
   clipboardData = JSON.parse(JSON.stringify({ states, transitions: trans, annotations: anns }));
@@ -30,23 +47,23 @@ function copySelection() {
 
 function pasteClipboard() {
   if (!clipboardData || (!clipboardData.states.length && !clipboardData.annotations.length)) {
-    showToast('El portapapeles está vacío'); return;
+    showToast('El portapapeles está vacío');
+    return;
   }
   pasteCount++;
   const off = appState.gridSize * 2 * pasteCount;
   const idMap = new Map();
   const copy = JSON.parse(JSON.stringify(clipboardData));
   const newStates = copy.states.map(st => {
-    const nid = uid('st'); idMap.set(st.id, nid);
+    const nid = uid('st');
+    idMap.set(st.id, nid);
     return { ...st, id: nid, x: st.x + off, y: st.y + off, isInitial: false };
   });
   const newTrans = copy.transitions.map(t => ({ ...t, id: uid('tr'), from: idMap.get(t.from), to: idMap.get(t.to) }));
   const newAnns = copy.annotations.map(a => {
     const cloned = { ...a, id: uid('ann'), x: a.x + off, y: a.y + off };
     if (cloned.type === 'group-box') {
-      cloned.memberIds = (Array.isArray(a.memberIds) ? a.memberIds : [])
-        .map(id => idMap.get(id))
-        .filter(Boolean);
+      cloned.memberIds = (Array.isArray(a.memberIds) ? a.memberIds : []).map(id => idMap.get(id)).filter(Boolean);
     }
     return cloned;
   });
@@ -89,11 +106,13 @@ function syncMultiBtn() {
 function zoomAtScreenPoint(factor, clientX, clientY) {
   if (!svg) return;
   const rect = svg.getBoundingClientRect();
-  const px = clientX - rect.left, py = clientY - rect.top;
+  const px = clientX - rect.left,
+    py = clientY - rect.top;
   const v = appState.view;
   const next = Math.min(3.5, Math.max(0.2, v.scale * factor));
   if (next === v.scale) return;
-  const wx = (px - v.x) / v.scale, wy = (py - v.y) / v.scale;
+  const wx = (px - v.x) / v.scale,
+    wy = (py - v.y) / v.scale;
   v.scale = next;
   v.x = px - wx * next;
   v.y = py - wy * next;
@@ -123,7 +142,9 @@ export function initShortcutsUI() {
       appState.multi = !appState.multi;
       if (appState.multi && appState.mode !== 'select') setMode('select');
       syncMultiBtn();
-      showToast(appState.multi ? 'Selección múltiple activada: marcá estados o flechas' : 'Selección múltiple desactivada');
+      showToast(
+        appState.multi ? 'Selección múltiple activada: marcá estados o flechas' : 'Selección múltiple desactivada'
+      );
     });
   }
 
@@ -144,7 +165,9 @@ export function initShortcutsUI() {
       else if (appState.gridMode === 'dots') appState.gridMode = 'none';
       else appState.gridMode = 'lines';
       applyGridMode();
-      showToast(`Grilla: ${appState.gridMode === 'lines' ? 'Líneas' : appState.gridMode === 'dots' ? 'Puntos' : 'Sin grilla'}`);
+      showToast(
+        `Grilla: ${appState.gridMode === 'lines' ? 'Líneas' : appState.gridMode === 'dots' ? 'Puntos' : 'Sin grilla'}`
+      );
     });
   }
 
@@ -161,7 +184,9 @@ export function initShortcutsUI() {
   if (btnTheme) {
     btnTheme.addEventListener('click', () => {
       const isDarkTheme = document.documentElement.classList.toggle('dark');
-      try { localStorage.setItem('moore_studio_theme', isDarkTheme ? 'dark' : 'light'); } catch {}
+      try {
+        localStorage.setItem('moore_studio_theme', isDarkTheme ? 'dark' : 'light');
+      } catch {}
       renderHistoryTimeline();
       scheduleRender();
     });
@@ -186,26 +211,30 @@ export function initShortcutsUI() {
   if (btnZoomFit) btnZoomFit.addEventListener('click', fitDiagramToScreen);
 
   if (svg) {
-    svg.addEventListener('wheel', (e) => {
-      e.preventDefault();
-      if (e.ctrlKey || e.metaKey) {
-        zoomAtScreenPoint(Math.exp(-e.deltaY * 0.0025), e.clientX, e.clientY);
-      } else if (e.shiftKey && !e.deltaX) {
-        appState.view.x -= e.deltaY;
-        updateViewportTransform();
-      } else {
-        appState.view.x -= e.deltaX;
-        appState.view.y -= e.deltaY;
-        updateViewportTransform();
-      }
-    }, { passive: false });
+    svg.addEventListener(
+      'wheel',
+      e => {
+        e.preventDefault();
+        if (e.ctrlKey || e.metaKey) {
+          zoomAtScreenPoint(Math.exp(-e.deltaY * 0.0025), e.clientX, e.clientY);
+        } else if (e.shiftKey && !e.deltaX) {
+          appState.view.x -= e.deltaY;
+          updateViewportTransform();
+        } else {
+          appState.view.x -= e.deltaX;
+          appState.view.y -= e.deltaY;
+          updateViewportTransform();
+        }
+      },
+      { passive: false }
+    );
   }
 
-  document.addEventListener('keydown', (e) => {
+  document.addEventListener('keydown', e => {
     const isInput = ['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName);
     if (isInput) return;
 
-    const modalOpen = (id) => {
+    const modalOpen = id => {
       const modal = document.getElementById(id);
       return !!modal && !modal.classList.contains('hidden');
     };
@@ -226,9 +255,18 @@ export function initShortcutsUI() {
     }
 
     if (e.key === 'Escape') {
-      if (modalOpen('confirm-modal')) { closeConfirmModal(); return; }
-      if (modalOpen('views-modal') && typeof closeViewsModal === 'function') { closeViewsModal(); return; }
-      if (appState.presentationActive) { exitPresentationMode(); return; }
+      if (modalOpen('confirm-modal')) {
+        closeConfirmModal();
+        return;
+      }
+      if (modalOpen('views-modal') && typeof closeViewsModal === 'function') {
+        closeViewsModal();
+        return;
+      }
+      if (appState.presentationActive) {
+        exitPresentationMode();
+        return;
+      }
       clearSelection();
       if (typeof closeContextMenu === 'function') closeContextMenu();
       if (typeof closeSearchModal === 'function') closeSearchModal();
@@ -282,7 +320,8 @@ export function initShortcutsUI() {
 
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
       e.preventDefault();
-      if (e.shiftKey) redo(); else undo();
+      if (e.shiftKey) redo();
+      else undo();
       return;
     }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
@@ -295,17 +334,42 @@ export function initShortcutsUI() {
       if (typeof openSearchModal === 'function') openSearchModal();
       return;
     }
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c') { e.preventDefault(); copySelection(); return; }
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'x') { e.preventDefault(); copySelection(); deleteSelectedElements(); return; }
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'v') { e.preventDefault(); pasteClipboard(); return; }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c') {
+      e.preventDefault();
+      copySelection();
+      return;
+    }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'x') {
+      e.preventDefault();
+      copySelection();
+      deleteSelectedElements();
+      return;
+    }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'v') {
+      e.preventDefault();
+      pasteClipboard();
+      return;
+    }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') {
       e.preventDefault();
       selectAllStates();
       return;
     }
-    if ((e.ctrlKey || e.metaKey) && (e.key === '+' || e.key === '=')) { e.preventDefault(); zoomAtCenter(1.25); return; }
-    if ((e.ctrlKey || e.metaKey) && e.key === '-') { e.preventDefault(); zoomAtCenter(1 / 1.25); return; }
-    if ((e.ctrlKey || e.metaKey) && e.key === '0') { e.preventDefault(); fitDiagramToScreen(); return; }
+    if ((e.ctrlKey || e.metaKey) && (e.key === '+' || e.key === '=')) {
+      e.preventDefault();
+      zoomAtCenter(1.25);
+      return;
+    }
+    if ((e.ctrlKey || e.metaKey) && e.key === '-') {
+      e.preventDefault();
+      zoomAtCenter(1 / 1.25);
+      return;
+    }
+    if ((e.ctrlKey || e.metaKey) && e.key === '0') {
+      e.preventDefault();
+      fitDiagramToScreen();
+      return;
+    }
     if (e.key === 'Delete' || e.key === 'Backspace') {
       e.preventDefault();
       deleteSelectedElements();

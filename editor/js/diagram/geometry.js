@@ -71,13 +71,27 @@ export const HEX_RE = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i;
 
 export function hexToRgb(hex) {
   let s = String(hex || '#000000').replace('#', '');
-  if (s.length === 3) s = s.split('').map(c => c + c).join('');
+  if (s.length === 3)
+    s = s
+      .split('')
+      .map(c => c + c)
+      .join('');
   const n = parseInt(s, 16) || 0;
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 
 export function rgbToHex(r, g, b) {
-  return '#' + [r, g, b].map(v => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join('').toUpperCase();
+  return (
+    '#' +
+    [r, g, b]
+      .map(v =>
+        Math.round(Math.max(0, Math.min(255, v)))
+          .toString(16)
+          .padStart(2, '0')
+      )
+      .join('')
+      .toUpperCase()
+  );
 }
 
 function lum(c) {
@@ -85,7 +99,8 @@ function lum(c) {
 }
 
 function mixHex(a, b, t) {
-  const A = hexToRgb(a), B = hexToRgb(b);
+  const A = hexToRgb(a),
+    B = hexToRgb(b);
   return rgbToHex(...A.map((v, i) => v + (B[i] - v) * t));
 }
 
@@ -97,7 +112,7 @@ export function ink(c) {
   if (!isDark() || !HEX_RE.test(c)) return c;
   const rgb = hexToRgb(c);
   if (lum(rgb) > 0.45) return c;
-  return (Math.max(...rgb) - Math.min(...rgb)) < 45 ? '#E2E8F0' : mixHex(c, '#FFFFFF', 0.55);
+  return Math.max(...rgb) - Math.min(...rgb) < 45 ? '#E2E8F0' : mixHex(c, '#FFFFFF', 0.55);
 }
 
 export function fillInk(c) {
@@ -180,21 +195,25 @@ export function computeTransitionGeometry(t) {
   const rawTarget = stateMap.get(t.to);
   if (!rawSource || !rawTarget) return null;
 
-  const source = gSourceGroup ? {
-    id: gSourceGroup.id,
-    x: getCollapsedGroupPillBounds(gSourceGroup).cx,
-    y: getCollapsedGroupPillBounds(gSourceGroup).cy,
-    r: 25,
-    isGroup: true
-  } : rawSource;
+  const source = gSourceGroup
+    ? {
+        id: gSourceGroup.id,
+        x: getCollapsedGroupPillBounds(gSourceGroup).cx,
+        y: getCollapsedGroupPillBounds(gSourceGroup).cy,
+        r: 25,
+        isGroup: true
+      }
+    : rawSource;
 
-  const target = gTargetGroup ? {
-    id: gTargetGroup.id,
-    x: getCollapsedGroupPillBounds(gTargetGroup).cx,
-    y: getCollapsedGroupPillBounds(gTargetGroup).cy,
-    r: 25,
-    isGroup: true
-  } : rawTarget;
+  const target = gTargetGroup
+    ? {
+        id: gTargetGroup.id,
+        x: getCollapsedGroupPillBounds(gTargetGroup).cx,
+        y: getCollapsedGroupPillBounds(gTargetGroup).cy,
+        r: 25,
+        isGroup: true
+      }
+    : rawTarget;
 
   const cacheKey = `${t.id}_${source.x}_${source.y}_${source.r}_${target.x}_${target.y}_${target.r}_${t.cxOffset}_${t.cyOffset}_${t.loopAngle}_${t.loopDist}_${t.labelDx}_${t.labelDy}_${t.labelSize}_${t.isPortal}_${t.portalAngle}_${t.portalDist}`;
   if (geometryCache.has(cacheKey)) {
@@ -208,9 +227,12 @@ export function computeTransitionGeometry(t) {
   const pillHeight = Math.max(20, fontSize * 1.65);
 
   if (t.isPortal && source.id !== target.id) {
-    const angle = typeof t.portalAngle === 'number'
-      ? t.portalAngle
-      : (typeof t.loopAngle === 'number' && t.loopAngle !== 0 ? t.loopAngle : Math.PI / 2);
+    const angle =
+      typeof t.portalAngle === 'number'
+        ? t.portalAngle
+        : typeof t.loopAngle === 'number' && t.loopAngle !== 0
+          ? t.loopAngle
+          : Math.PI / 2;
     const r = source.r || 32;
     const stubLen = typeof t.portalDist === 'number' ? t.portalDist : 32;
 
@@ -233,15 +255,21 @@ export function computeTransitionGeometry(t) {
     const pathData = `M ${sx} ${sy} L ${ex} ${ey}`;
 
     const geom = {
-      sx, sy, ex, ey,
+      sx,
+      sy,
+      ex,
+      ey,
       handleX: ex,
       handleY: ey,
-      labelX, labelY,
+      labelX,
+      labelY,
       pillWidth: portalPillWidth,
       pillHeight: portalPillHeight,
       fontSize,
       labelStr: portalLabel,
-      pathData, isLoop: false, isPortal: true
+      pathData,
+      isLoop: false,
+      isPortal: true
     };
     geometryCache.set(cacheKey, geom);
     return geom;
@@ -278,13 +306,23 @@ export function computeTransitionGeometry(t) {
     const labelY = apexY + (t.labelDy || 0);
 
     const geom = {
-      sx, sy, ex, ey,
+      sx,
+      sy,
+      ex,
+      ey,
       handleX: apexX,
       handleY: apexY,
-      c1x, c1y, c2x, c2y,
-      labelX, labelY,
-      pillWidth, pillHeight, fontSize,
-      pathData, isLoop: true
+      c1x,
+      c1y,
+      c2x,
+      c2y,
+      labelX,
+      labelY,
+      pillWidth,
+      pillHeight,
+      fontSize,
+      pathData,
+      isLoop: true
     };
     geometryCache.set(cacheKey, geom);
     return geom;
@@ -313,12 +351,19 @@ export function computeTransitionGeometry(t) {
   const labelY = curveMidY + (t.labelDy || 0);
 
   const geom = {
-    sx, sy, ex, ey,
+    sx,
+    sy,
+    ex,
+    ey,
     handleX: cx,
     handleY: cy,
-    labelX, labelY,
-    pillWidth, pillHeight, fontSize,
-    pathData, isLoop: false
+    labelX,
+    labelY,
+    pillWidth,
+    pillHeight,
+    fontSize,
+    pathData,
+    isLoop: false
   };
   geometryCache.set(cacheKey, geom);
   return geom;

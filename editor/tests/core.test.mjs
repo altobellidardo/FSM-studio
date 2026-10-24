@@ -48,8 +48,9 @@ function exportFile(overrides = {}) {
 
 describe('sanitize helpers', () => {
   test('escapes HTML text and attribute quotes', () => {
-    expect(escapeHtml(`<img src=x onerror="alert('x')">`))
-      .toBe('&lt;img src=x onerror=&quot;alert(&#39;x&#39;)&quot;&gt;');
+    expect(escapeHtml(`<img src=x onerror="alert('x')">`)).toBe(
+      '&lt;img src=x onerror=&quot;alert(&#39;x&#39;)&quot;&gt;'
+    );
     expect(escapeHtml(null)).toBe('');
   });
 
@@ -139,12 +140,14 @@ describe('project import', () => {
   });
 
   test('drops transitions that point to missing states', () => {
-    const result = parseProjectFile(exportFile({
-      transitions: [
-        { id: 't0', from: 'q0', to: 'q1', label: '1' },
-        { id: 'bad', from: 'q0', to: 'missing', label: '0' }
-      ]
-    }));
+    const result = parseProjectFile(
+      exportFile({
+        transitions: [
+          { id: 't0', from: 'q0', to: 'q1', label: '1' },
+          { id: 'bad', from: 'q0', to: 'missing', label: '0' }
+        ]
+      })
+    );
     expect(result.ok).toBe(true);
     expect(result.data.transitions.length).toBe(1);
     expect(result.stats.droppedTransitions).toBe(1);
@@ -152,16 +155,16 @@ describe('project import', () => {
   });
 
   test('remaps duplicate state ids and keeps endpoints valid', () => {
-    const result = parseProjectFile(exportFile({
-      states: [
-        { id: 'q0', name: 'first', output: '0', isInitial: true },
-        { id: 'q0', name: 'second', output: '1' },
-        { id: 'q1', name: 'third', output: '2' }
-      ],
-      transitions: [
-        { id: 't0', from: 'q0', to: 'q1', label: '1' }
-      ]
-    }));
+    const result = parseProjectFile(
+      exportFile({
+        states: [
+          { id: 'q0', name: 'first', output: '0', isInitial: true },
+          { id: 'q0', name: 'second', output: '1' },
+          { id: 'q1', name: 'third', output: '2' }
+        ],
+        transitions: [{ id: 't0', from: 'q0', to: 'q1', label: '1' }]
+      })
+    );
     expect(result.ok).toBe(true);
     expect(result.data.states.length).toBe(3);
     expect(new Set(result.data.states.map(state => state.id)).size).toBe(3);
@@ -170,28 +173,36 @@ describe('project import', () => {
   });
 
   test('truncates user strings and strips control characters', () => {
-    const result = parseProjectFile(exportFile({
-      states: [
-        { id: 'q0', name: 'x'.repeat(500) + '\u0007', output: '0', isInitial: true }
-      ],
-      transitions: []
-    }));
+    const result = parseProjectFile(
+      exportFile({
+        states: [{ id: 'q0', name: 'x'.repeat(500) + '\u0007', output: '0', isInitial: true }],
+        transitions: []
+      })
+    );
     expect(result.ok).toBe(true);
     expect(result.data.states[0].name.length).toBe(LIMITS.name);
     expect(result.data.states[0].name.includes('\u0007')).toBe(false);
   });
 
   test('normalizes colors and clamps geometry', () => {
-    const result = parseProjectFile(exportFile({
-      states: [
-        {
-          id: 'q0', name: 'q0', output: '0', isInitial: true,
-          fill: 'url(https://evil.test/x)', stroke: '#123456',
-          x: 999999999, y: -999999999, r: -3
-        }
-      ],
-      transitions: []
-    }));
+    const result = parseProjectFile(
+      exportFile({
+        states: [
+          {
+            id: 'q0',
+            name: 'q0',
+            output: '0',
+            isInitial: true,
+            fill: 'url(https://evil.test/x)',
+            stroke: '#123456',
+            x: 999999999,
+            y: -999999999,
+            r: -3
+          }
+        ],
+        transitions: []
+      })
+    );
     const state = result.data.states[0];
     expect(state.fill).toBe('#FFFFFF');
     expect(state.stroke).toBe('#123456');
@@ -201,33 +212,40 @@ describe('project import', () => {
   });
 
   test('filters group members that do not exist', () => {
-    const result = parseProjectFile(exportFile({
-      annotations: [
-        {
-          id: 'g1', type: 'group-box', x: 0, y: 0, width: 200, height: 200,
-          memberIds: ['q0', 'missing', 'missing']
-        }
-      ]
-    }));
+    const result = parseProjectFile(
+      exportFile({
+        annotations: [
+          {
+            id: 'g1',
+            type: 'group-box',
+            x: 0,
+            y: 0,
+            width: 200,
+            height: 200,
+            memberIds: ['q0', 'missing', 'missing']
+          }
+        ]
+      })
+    );
     expect(result.data.annotations[0].memberIds).toEqual(['q0']);
     expect(result.stats.droppedMembers).toBe(2);
   });
 
   test('maps collapsed group ids in saved views', () => {
-    const result = parseProjectFile(exportFile({
-      annotations: [
-        { id: 'g1', type: 'group-box', x: 0, y: 0, width: 200, height: 200, memberIds: ['q0'] }
-      ],
-      savedViews: [
-        { id: 'v1', name: 'Vista', x: 0, y: 0, scale: 1, collapsedGroups: ['g1', 'nope'] }
-      ]
-    }));
+    const result = parseProjectFile(
+      exportFile({
+        annotations: [{ id: 'g1', type: 'group-box', x: 0, y: 0, width: 200, height: 200, memberIds: ['q0'] }],
+        savedViews: [{ id: 'v1', name: 'Vista', x: 0, y: 0, scale: 1, collapsedGroups: ['g1', 'nope'] }]
+      })
+    );
     expect(result.data.savedViews[0].collapsedGroups).toEqual(['g1']);
   });
 
   test('caps oversized collections', () => {
     const states = Array.from({ length: LIMITS.states + 3 }, (_, index) => ({
-      id: `s${index}`, name: `s${index}`, output: '0'
+      id: `s${index}`,
+      name: `s${index}`,
+      output: '0'
     }));
     const result = parseProjectFile(exportFile({ states, transitions: [] }));
     expect(result.data.states.length).toBe(LIMITS.states);
@@ -237,66 +255,78 @@ describe('project import', () => {
 
 describe('Moore validator', () => {
   test('accepts a complete deterministic machine', () => {
-    const report = validateMoore(project({
-      transitions: [
-        { id: 't0', from: 'q0', to: 'q1', label: '1' },
-        { id: 't1', from: 'q0', to: 'q0', label: '0' },
-        { id: 't2', from: 'q1', to: 'q0', label: '0' },
-        { id: 't3', from: 'q1', to: 'q1', label: '1' }
-      ]
-    }));
+    const report = validateMoore(
+      project({
+        transitions: [
+          { id: 't0', from: 'q0', to: 'q1', label: '1' },
+          { id: 't1', from: 'q0', to: 'q0', label: '0' },
+          { id: 't2', from: 'q1', to: 'q0', label: '0' },
+          { id: 't3', from: 'q1', to: 'q1', label: '1' }
+        ]
+      })
+    );
     expect(report.ok).toBe(true);
     expect(report.errors).toEqual([]);
   });
 
   test('reports missing initial state', () => {
-    const report = validateMoore(project({
-      states: project().states.map(state => ({ ...state, isInitial: false }))
-    }));
+    const report = validateMoore(
+      project({
+        states: project().states.map(state => ({ ...state, isInitial: false }))
+      })
+    );
     expect(report.ok).toBe(false);
     expect(report.errors.some(error => error.code === 'missing-initial')).toBe(true);
   });
 
   test('reports multiple initial states', () => {
-    const report = validateMoore(project({
-      states: project().states.map(state => ({ ...state, isInitial: true }))
-    }));
+    const report = validateMoore(
+      project({
+        states: project().states.map(state => ({ ...state, isInitial: true }))
+      })
+    );
     expect(report.ok).toBe(false);
     expect(report.errors.some(error => error.code === 'multiple-initial')).toBe(true);
   });
 
   test('reports non-determinism for the same state and symbol', () => {
-    const report = validateMoore(project({
-      transitions: [
-        { id: 't0', from: 'q0', to: 'q1', label: '1' },
-        { id: 't1', from: 'q0', to: 'q0', label: '1' }
-      ]
-    }));
+    const report = validateMoore(
+      project({
+        transitions: [
+          { id: 't0', from: 'q0', to: 'q1', label: '1' },
+          { id: 't1', from: 'q0', to: 'q0', label: '1' }
+        ]
+      })
+    );
     expect(report.ok).toBe(false);
     expect(report.errors.some(error => error.code === 'nondeterministic')).toBe(true);
   });
 
   test('warns about unreachable states and missing transitions', () => {
-    const report = validateMoore(project({
-      states: [
-        { id: 'q0', name: 'q0', output: '0', isInitial: true },
-        { id: 'q1', name: 'q1', output: '1' },
-        { id: 'q2', name: 'q2', output: '2' }
-      ],
-      transitions: [
-        { id: 't0', from: 'q0', to: 'q1', label: '1' }
-      ]
-    }));
+    const report = validateMoore(
+      project({
+        states: [
+          { id: 'q0', name: 'q0', output: '0', isInitial: true },
+          { id: 'q1', name: 'q1', output: '1' },
+          { id: 'q2', name: 'q2', output: '2' }
+        ],
+        transitions: [{ id: 't0', from: 'q0', to: 'q1', label: '1' }]
+      })
+    );
     expect(report.ok).toBe(true);
-    expect(report.warnings.some(warning => warning.code === 'unreachable-state' && warning.stateId === 'q2')).toBe(true);
+    expect(report.warnings.some(warning => warning.code === 'unreachable-state' && warning.stateId === 'q2')).toBe(
+      true
+    );
     expect(report.warnings.some(warning => warning.code === 'incomplete-state')).toBe(true);
   });
 
   test('reports dangling transitions and empty outputs', () => {
-    const report = validateMoore(project({
-      states: [{ id: 'q0', name: 'q0', output: '', isInitial: true }],
-      transitions: [{ id: 'bad', from: 'q0', to: 'nope', label: '1' }]
-    }));
+    const report = validateMoore(
+      project({
+        states: [{ id: 'q0', name: 'q0', output: '', isInitial: true }],
+        transitions: [{ id: 'bad', from: 'q0', to: 'nope', label: '1' }]
+      })
+    );
     expect(report.errors.some(error => error.code === 'dangling-transition')).toBe(true);
     expect(report.warnings.some(warning => warning.code === 'missing-output')).toBe(true);
   });
@@ -336,38 +366,47 @@ describe('Moore simulator', () => {
   });
 
   test('stops on non-determinism', () => {
-    const report = simulateMoore(project({
-      transitions: [
-        { id: 't0', from: 'q0', to: 'q1', label: '1' },
-        { id: 't1', from: 'q0', to: 'q0', label: '1' }
-      ]
-    }), '1');
+    const report = simulateMoore(
+      project({
+        transitions: [
+          { id: 't0', from: 'q0', to: 'q1', label: '1' },
+          { id: 't1', from: 'q0', to: 'q0', label: '1' }
+        ]
+      }),
+      '1'
+    );
     expect(report.ok).toBe(false);
     expect(report.code).toBe('nondeterministic');
   });
 
   test('tolerates duplicate transitions to the same target', () => {
-    const report = simulateMoore(project({
-      transitions: [
-        { id: 't0', from: 'q0', to: 'q1', label: '1' },
-        { id: 't1', from: 'q0', to: 'q1', label: '1' }
-      ]
-    }), '1');
+    const report = simulateMoore(
+      project({
+        transitions: [
+          { id: 't0', from: 'q0', to: 'q1', label: '1' },
+          { id: 't1', from: 'q0', to: 'q1', label: '1' }
+        ]
+      }),
+      '1'
+    );
     expect(report.ok).toBe(true);
     expect(report.stateIds).toEqual(['q0', 'q1']);
   });
 
   test('supports multi-character symbols with commas', () => {
-    const report = simulateMoore(project({
-      states: [
-        { id: 'q0', name: 'idle', output: 'A', isInitial: true },
-        { id: 'q1', name: 'run', output: 'B' }
-      ],
-      transitions: [
-        { id: 't0', from: 'q0', to: 'q1', label: 'go' },
-        { id: 't1', from: 'q1', to: 'q0', label: 'stop' }
-      ]
-    }), 'go, stop');
+    const report = simulateMoore(
+      project({
+        states: [
+          { id: 'q0', name: 'idle', output: 'A', isInitial: true },
+          { id: 'q1', name: 'run', output: 'B' }
+        ],
+        transitions: [
+          { id: 't0', from: 'q0', to: 'q1', label: 'go' },
+          { id: 't1', from: 'q1', to: 'q0', label: 'stop' }
+        ]
+      }),
+      'go, stop'
+    );
     expect(report.ok).toBe(true);
     expect(report.outputs).toEqual(['A', 'B', 'A']);
   });
@@ -380,34 +419,38 @@ describe('Moore minimizer', () => {
   });
 
   test('rejects non-deterministic machines', () => {
-    const res = minimizeMoore(project({
-      states: [
-        { id: 'q0', output: '0', isInitial: true },
-        { id: 'q1', output: '1' },
-        { id: 'q2', output: '0' }
-      ],
-      transitions: [
-        { id: 't0', from: 'q0', to: 'q1', label: '0' },
-        { id: 't1', from: 'q0', to: 'q2', label: '0' }
-      ]
-    }));
+    const res = minimizeMoore(
+      project({
+        states: [
+          { id: 'q0', output: '0', isInitial: true },
+          { id: 'q1', output: '1' },
+          { id: 'q2', output: '0' }
+        ],
+        transitions: [
+          { id: 't0', from: 'q0', to: 'q1', label: '0' },
+          { id: 't1', from: 'q0', to: 'q2', label: '0' }
+        ]
+      })
+    );
     expect(res.success).toBe(false);
     expect(res.error).toBe('non-deterministic');
   });
 
   test('discards unreachable states from initial state', () => {
-    const res = minimizeMoore(project({
-      states: [
-        { id: 'q0', name: 'q0', output: '0', isInitial: true },
-        { id: 'q1', name: 'q1', output: '1' },
-        { id: 'qUnreach', name: 'qUnreach', output: '0' }
-      ],
-      transitions: [
-        { id: 't0', from: 'q0', to: 'q1', label: '1' },
-        { id: 't1', from: 'q1', to: 'q0', label: '0' },
-        { id: 't2', from: 'qUnreach', to: 'q0', label: '1' }
-      ]
-    }));
+    const res = minimizeMoore(
+      project({
+        states: [
+          { id: 'q0', name: 'q0', output: '0', isInitial: true },
+          { id: 'q1', name: 'q1', output: '1' },
+          { id: 'qUnreach', name: 'qUnreach', output: '0' }
+        ],
+        transitions: [
+          { id: 't0', from: 'q0', to: 'q1', label: '1' },
+          { id: 't1', from: 'q1', to: 'q0', label: '0' },
+          { id: 't2', from: 'qUnreach', to: 'q0', label: '1' }
+        ]
+      })
+    );
 
     expect(res.success).toBe(true);
     expect(res.stats.unreachableCount).toBe(1);
@@ -421,24 +464,26 @@ describe('Moore minimizer', () => {
     // q2 (out 1) -> [0: q1, 1: q2]
     // q3 (out 1) -> [0: q1, 1: q3]
     // Here q0 ~ q1 and q2 ~ q3.
-    const res = minimizeMoore(project({
-      states: [
-        { id: 'q0', name: 'q0', output: '0', isInitial: true },
-        { id: 'q1', name: 'q1', output: '0' },
-        { id: 'q2', name: 'q2', output: '1' },
-        { id: 'q3', name: 'q3', output: '1' }
-      ],
-      transitions: [
-        { id: 't0_0', from: 'q0', to: 'q1', label: '0' },
-        { id: 't0_1', from: 'q0', to: 'q2', label: '1' },
-        { id: 't1_0', from: 'q1', to: 'q1', label: '0' },
-        { id: 't1_1', from: 'q1', to: 'q3', label: '1' },
-        { id: 't2_0', from: 'q2', to: 'q1', label: '0' },
-        { id: 't2_1', from: 'q2', to: 'q2', label: '1' },
-        { id: 't3_0', from: 'q3', to: 'q1', label: '0' },
-        { id: 't3_1', from: 'q3', to: 'q3', label: '1' }
-      ]
-    }));
+    const res = minimizeMoore(
+      project({
+        states: [
+          { id: 'q0', name: 'q0', output: '0', isInitial: true },
+          { id: 'q1', name: 'q1', output: '0' },
+          { id: 'q2', name: 'q2', output: '1' },
+          { id: 'q3', name: 'q3', output: '1' }
+        ],
+        transitions: [
+          { id: 't0_0', from: 'q0', to: 'q1', label: '0' },
+          { id: 't0_1', from: 'q0', to: 'q2', label: '1' },
+          { id: 't1_0', from: 'q1', to: 'q1', label: '0' },
+          { id: 't1_1', from: 'q1', to: 'q3', label: '1' },
+          { id: 't2_0', from: 'q2', to: 'q1', label: '0' },
+          { id: 't2_1', from: 'q2', to: 'q2', label: '1' },
+          { id: 't3_0', from: 'q3', to: 'q1', label: '0' },
+          { id: 't3_1', from: 'q3', to: 'q3', label: '1' }
+        ]
+      })
+    );
 
     expect(res.success).toBe(true);
     expect(res.stats.originalCount).toBe(4);
@@ -508,10 +553,12 @@ describe('symbol ranges and alphabet', () => {
   });
 
   test('derives the alphabet from labels when none is declared', () => {
-    const machine = project({ transitions: [
-      { id: 't0', from: 'q0', to: 'q1', label: '2-4' },
-      { id: 't1', from: 'q1', to: 'q0', label: '10' }
-    ] });
+    const machine = project({
+      transitions: [
+        { id: 't0', from: 'q0', to: 'q1', label: '2-4' },
+        { id: 't1', from: 'q1', to: 'q0', label: '10' }
+      ]
+    });
     expect(symbolsInUse(machine)).toEqual(['2', '3', '4', '10']);
     expect(alphabetOf(machine)).toEqual(['2', '3', '4', '10']);
     expect(alphabetOf({ ...machine, alphabet: ['0', '1'] })).toEqual(['0', '1']);

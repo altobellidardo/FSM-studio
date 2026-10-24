@@ -56,7 +56,13 @@ describe('binaryToDecimal', () => {
 
 describe('round trip', () => {
   test('decimal -> binary -> decimal preserves the value and width', () => {
-    for (const [value, bits] of [[0, 4], [1, 8], [13, 4], [255, 8], [1023, 10]]) {
+    for (const [value, bits] of [
+      [0, 4],
+      [1, 8],
+      [13, 4],
+      [255, 8],
+      [1023, 10]
+    ]) {
       const encoded = decimalToBinary(value, bits);
       const decoded = binaryToDecimal(encoded.binary);
       expect(decoded.decimal).toBe(value);

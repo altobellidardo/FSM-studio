@@ -117,7 +117,8 @@ function inlineOfflineDependencies(source) {
     },
     {
       name: 'jsPDF',
-      pattern: /<script[^>]+src="https:\/\/cdnjs\.cloudflare\.com\/ajax\/libs\/jspdf\/2\.5\.1\/jspdf\.umd\.min\.js"[^>]*><\/script>/,
+      pattern:
+        /<script[^>]+src="https:\/\/cdnjs\.cloudflare\.com\/ajax\/libs\/jspdf\/2\.5\.1\/jspdf\.umd\.min\.js"[^>]*><\/script>/,
       content: readVendor('jspdf')
     }
   ];
@@ -239,13 +240,10 @@ function minifyHtml(input) {
   const protectedBlocks = [];
   const placeholder = index => `\u0000${index}\u0000`;
 
-  let output = input.replace(
-    /<(script|style|pre|textarea)\b[\s\S]*?<\/\1>/gi,
-    match => {
-      const index = protectedBlocks.push(match) - 1;
-      return placeholder(index);
-    }
-  );
+  let output = input.replace(/<(script|style|pre|textarea)\b[\s\S]*?<\/\1>/gi, match => {
+    const index = protectedBlocks.push(match) - 1;
+    return placeholder(index);
+  });
 
   output = output
     .replace(/>\s+</g, '><')

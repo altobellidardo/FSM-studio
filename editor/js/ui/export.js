@@ -2,7 +2,14 @@
  * MooreStudio - Diagram Export Engine (PNG, SVG, PDF) & Preview Modal
  */
 import * as core from '../core/index.js';
-import { computeTransitionGeometry, exporting, getCollapsedGroupPillBounds, isStateInCollapsedGroup, setExporting, svgDefs } from '../diagram/geometry.js';
+import {
+  computeTransitionGeometry,
+  exporting,
+  getCollapsedGroupPillBounds,
+  isStateInCollapsedGroup,
+  setExporting,
+  svgDefs
+} from '../diagram/geometry.js';
 import { renderAll } from '../diagram/renderer.js';
 import { appState } from '../state/model.js';
 import { showToast } from './dom.js';
@@ -12,7 +19,10 @@ let exportPreviewBlobUrl = null;
 const exportPreviewModal = document.getElementById('export-preview-modal');
 
 export function calculateDiagramBounds() {
-  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  let minX = Infinity,
+    minY = Infinity,
+    maxX = -Infinity,
+    maxY = -Infinity;
 
   // 1. States + Initial Arrow
   appState.states.forEach(s => {
@@ -69,7 +79,10 @@ export function calculateDiagramBounds() {
   });
 
   if (!isFinite(minX) || !isFinite(minY)) {
-    minX = 0; minY = 0; maxX = 400; maxY = 300;
+    minX = 0;
+    minY = 0;
+    maxX = 400;
+    maxY = 300;
   }
 
   const pad = 40;
@@ -140,7 +153,7 @@ function renderDiagramToCanvas(scale = 2, transparent = false) {
       URL.revokeObjectURL(url);
       resolve({ canvas, width, height, svgString });
     };
-    img.onerror = (err) => {
+    img.onerror = err => {
       URL.revokeObjectURL(url);
       reject(err);
     };
@@ -201,8 +214,8 @@ function updateExportPreview() {
     const labels = {
       'png-white': 'PNG Blanco',
       'png-trans': 'PNG Transparente',
-      'svg': 'SVG Vector',
-      'pdf': 'PDF Documento'
+      svg: 'SVG Vector',
+      pdf: 'PDF Documento'
     };
     previewFmtBadge.textContent = labels[currentExportFmt] || currentExportFmt.toUpperCase();
   }
@@ -211,8 +224,8 @@ function updateExportPreview() {
     const btnLabels = {
       'png-white': 'Descargar PNG',
       'png-trans': 'Descargar PNG Transparente',
-      'svg': 'Descargar SVG',
-      'pdf': 'Descargar PDF'
+      svg: 'Descargar SVG',
+      pdf: 'Descargar PDF'
     };
     downloadLabel.textContent = btnLabels[currentExportFmt] || 'Descargar';
   }
@@ -272,12 +285,12 @@ export function initExportUI() {
   const exportDropdown = document.getElementById('export-dropdown');
 
   if (btnExportMenu && exportDropdown) {
-    btnExportMenu.addEventListener('click', (e) => {
+    btnExportMenu.addEventListener('click', e => {
       e.stopPropagation();
       exportDropdown.classList.toggle('hidden');
     });
     const closeExportDropdown = () => exportDropdown.classList.add('hidden');
-    document.addEventListener('click', (e) => {
+    document.addEventListener('click', e => {
       if (!btnExportMenu.contains(e.target) && !exportDropdown.contains(e.target)) closeExportDropdown();
     });
 
@@ -287,13 +300,16 @@ export function initExportUI() {
         closeExportDropdown();
 
         if (fmt === 'json') {
-          const dataStr = core.serializeProjectText({
-            states: appState.states,
-            transitions: appState.transitions,
-            annotations: appState.annotations,
-            savedViews: appState.savedViews,
-            alphabet: appState.alphabet
-          }, { pretty: true });
+          const dataStr = core.serializeProjectText(
+            {
+              states: appState.states,
+              transitions: appState.transitions,
+              annotations: appState.annotations,
+              savedViews: appState.savedViews,
+              alphabet: appState.alphabet
+            },
+            { pretty: true }
+          );
 
           const blob = new Blob([dataStr], { type: 'application/json' });
           const url = URL.createObjectURL(blob);

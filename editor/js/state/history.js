@@ -54,7 +54,10 @@ function generateMiniSvgThumb() {
   if (appState.states.length === 0 && appState.annotations.length === 0) {
     return '<svg viewBox="0 0 80 50" class="w-full h-full bg-slate-50 dark:bg-slate-800 rounded"><text x="40" y="27" text-anchor="middle" font-size="8" fill="#94a3b8">Vacío</text></svg>';
   }
-  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  let minX = Infinity,
+    minY = Infinity,
+    maxX = -Infinity,
+    maxY = -Infinity;
   appState.states.forEach(s => {
     minX = Math.min(minX, s.x - (s.r || 38));
     maxX = Math.max(maxX, s.x + (s.r || 38));
@@ -68,14 +71,21 @@ function generateMiniSvgThumb() {
     maxY = Math.max(maxY, a.y + (a.height || 80));
   });
   const pad = 25;
-  minX -= pad; minY -= pad; maxX += pad; maxY += pad;
+  minX -= pad;
+  minY -= pad;
+  maxX += pad;
+  maxY += pad;
   const w = Math.max(10, maxX - minX);
   const h = Math.max(10, maxY - minY);
 
-  const svgParts = [`<svg viewBox="${minX} ${minY} ${w} ${h}" class="w-full h-full bg-slate-50 dark:bg-slate-800 rounded">`];
+  const svgParts = [
+    `<svg viewBox="${minX} ${minY} ${w} ${h}" class="w-full h-full bg-slate-50 dark:bg-slate-800 rounded">`
+  ];
   appState.annotations.forEach(a => {
     if (a.type === 'group-box') {
-      svgParts.push(`<rect x="${a.x}" y="${a.y}" width="${a.width}" height="${a.height}" fill="rgba(99,102,241,0.12)" stroke="#6366F1" stroke-width="2" rx="6" />`);
+      svgParts.push(
+        `<rect x="${a.x}" y="${a.y}" width="${a.width}" height="${a.height}" fill="rgba(99,102,241,0.12)" stroke="#6366F1" stroke-width="2" rx="6" />`
+      );
     }
   });
   appState.transitions.forEach(t => {
@@ -86,7 +96,9 @@ function generateMiniSvgThumb() {
     }
   });
   appState.states.forEach(s => {
-    svgParts.push(`<circle cx="${s.x}" cy="${s.y}" r="${s.r || 38}" fill="#FFFFFF" stroke="#4F46E5" stroke-width="3" />`);
+    svgParts.push(
+      `<circle cx="${s.x}" cy="${s.y}" r="${s.r || 38}" fill="#FFFFFF" stroke="#4F46E5" stroke-width="3" />`
+    );
   });
   svgParts.push('</svg>');
   return svgParts.join('');
@@ -125,7 +137,13 @@ function jumpToHistoryIndex(index, isUndoRedoMode = null) {
   historyStack.currentIndex = index;
   const step = historyStack.steps[index];
   const parsed = JSON.parse(step.snapshot);
-  const norm = normalizeProjectData(parsed.states, parsed.transitions, parsed.annotations, appState.savedViews, parsed.alphabet);
+  const norm = normalizeProjectData(
+    parsed.states,
+    parsed.transitions,
+    parsed.annotations,
+    appState.savedViews,
+    parsed.alphabet
+  );
   appState.states = norm.states;
   appState.transitions = norm.transitions;
   appState.annotations = norm.annotations;
@@ -187,12 +205,19 @@ export function renderHistoryTimeline() {
   const stepCount = document.getElementById('history-step-count');
   if (!appState.historyDrawerOpen || !historyTrack) return;
   if (stepCount) stepCount.textContent = `${historyStack.steps.length} pasos`;
-  historyTrack.innerHTML = historyStack.steps.map((st, i) => {
-    const isCurrent = i === historyStack.currentIndex;
-    const timeStr = new Date(st.timestamp).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-    return `
+  historyTrack.innerHTML = historyStack.steps
+    .map((st, i) => {
+      const isCurrent = i === historyStack.currentIndex;
+      const timeStr = new Date(st.timestamp).toLocaleTimeString('es-AR', {
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit'
+      });
+      return `
       <div data-hist-idx="${i}" class="shrink-0 w-36 p-2 rounded-xl border transition-all cursor-pointer ${
-        isCurrent ? 'border-indigo-600 bg-indigo-50/70 dark:bg-indigo-950/50 shadow-md ring-2 ring-indigo-500' : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-300'
+        isCurrent
+          ? 'border-indigo-600 bg-indigo-50/70 dark:bg-indigo-950/50 shadow-md ring-2 ring-indigo-500'
+          : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-300'
       }">
         <div class="h-16 w-full rounded overflow-hidden mb-1.5 border border-slate-100 dark:border-slate-800 pointer-events-none">
           ${st.svgThumb}
@@ -201,7 +226,8 @@ export function renderHistoryTimeline() {
         <div class="text-[9px] text-slate-400 mt-0.5">${timeStr} ${isCurrent ? '• Actual' : ''}</div>
       </div>
     `;
-  }).join('');
+    })
+    .join('');
 }
 
 export function initHistoryUI() {
@@ -219,7 +245,7 @@ export function initHistoryUI() {
 
   const historyTrack = document.getElementById('history-timeline-track');
   if (historyTrack) {
-    historyTrack.addEventListener('click', (e) => {
+    historyTrack.addEventListener('click', e => {
       const card = e.target.closest('[data-hist-idx]');
       if (card) {
         const idx = parseInt(card.dataset.histIdx, 10);

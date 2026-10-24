@@ -112,9 +112,8 @@ export function renumberStates(states, options = {}) {
   const prefix = options.prefix === undefined ? 'q' : options.prefix;
   const start = Number(options.start) || 0;
 
-  const ordered = options.order === 'pos'
-    ? [...states].sort((a, b) => (Math.abs(a.x - b.x) > 40 ? a.x - b.x : a.y - b.y))
-    : states;
+  const ordered =
+    options.order === 'pos' ? [...states].sort((a, b) => (Math.abs(a.x - b.x) > 40 ? a.x - b.x : a.y - b.y)) : states;
 
   ordered.forEach((state, index) => {
     state.name = `${prefix}${start + index}`;

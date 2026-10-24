@@ -15,15 +15,19 @@ import { initExportUI } from './ui/export.js';
 import { initInspectorListeners } from './ui/inspector.js';
 import { initModalsUI, loadSampleMooreMachine, openDraft } from './ui/modals.js';
 
-window.addEventListener('pointerdown', e => {
-  if (e.pointerType === 'pen' && !appState.hasPen) {
-    appState.hasPen = true;
-    if (!appState.tabletMode && isTabletDevice()) {
-      appState.tabletMode = true;
-      syncTabletModeUI();
+window.addEventListener(
+  'pointerdown',
+  e => {
+    if (e.pointerType === 'pen' && !appState.hasPen) {
+      appState.hasPen = true;
+      if (!appState.tabletMode && isTabletDevice()) {
+        appState.tabletMode = true;
+        syncTabletModeUI();
+      }
     }
-  }
-}, { capture: true, passive: true });
+  },
+  { capture: true, passive: true }
+);
 
 const btnTabletMode = document.getElementById('btn-tablet-mode');
 if (btnTabletMode) {
@@ -31,9 +35,10 @@ if (btnTabletMode) {
     appState.tabletMode = !appState.tabletMode;
     appState.tabletModeOverride = appState.tabletMode;
     syncTabletModeUI();
-    showToast(appState.tabletMode
-      ? 'Modo Tablet activado: dedos desplazan lienzo, lápiz usa herramientas'
-      : 'Modo Tablet desactivado: dedos editan herramientas'
+    showToast(
+      appState.tabletMode
+        ? 'Modo Tablet activado: dedos desplazan lienzo, lápiz usa herramientas'
+        : 'Modo Tablet desactivado: dedos editan herramientas'
     );
   });
 }

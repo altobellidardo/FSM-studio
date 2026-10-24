@@ -17,7 +17,10 @@ export function renderMinimap() {
   if (!appState.minimapVisible || minimapPanel.classList.contains('hidden')) return;
   minimapContent.innerHTML = '';
 
-  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  let minX = Infinity,
+    minY = Infinity,
+    maxX = -Infinity,
+    maxY = -Infinity;
   appState.states.forEach(s => {
     const sr = s.r || 38;
     minX = Math.min(minX, s.x - sr);
@@ -33,9 +36,17 @@ export function renderMinimap() {
     maxY = Math.max(maxY, a.y + bounds.h);
   });
 
-  if (!isFinite(minX)) { minX = 0; maxX = 1000; minY = 0; maxY = 800; }
+  if (!isFinite(minX)) {
+    minX = 0;
+    maxX = 1000;
+    minY = 0;
+    maxY = 800;
+  }
   const padding = 180;
-  minX -= padding; minY -= padding; maxX += padding; maxY += padding;
+  minX -= padding;
+  minY -= padding;
+  maxX += padding;
+  maxY += padding;
   const sceneW = Math.max(100, maxX - minX);
   const sceneH = Math.max(100, maxY - minY);
 
@@ -104,13 +115,13 @@ function panFromMinimapEvent(e) {
 }
 
 if (minimapSvg) {
-  minimapSvg.addEventListener('pointerdown', (e) => {
+  minimapSvg.addEventListener('pointerdown', e => {
     if (e.button !== 0) return;
     isDraggingMinimap = true;
     minimapSvg.setPointerCapture(e.pointerId);
     panFromMinimapEvent(e);
   });
-  minimapSvg.addEventListener('pointermove', (e) => {
+  minimapSvg.addEventListener('pointermove', e => {
     if (!isDraggingMinimap) return;
     panFromMinimapEvent(e);
   });
@@ -123,7 +134,7 @@ const minimapResizeHandle = document.getElementById('minimap-resize-handle');
 let minimapResizeState = null;
 
 if (minimapResizeHandle && minimapPanel) {
-  minimapResizeHandle.addEventListener('pointerdown', (e) => {
+  minimapResizeHandle.addEventListener('pointerdown', e => {
     e.stopPropagation();
     minimapResizeHandle.setPointerCapture(e.pointerId);
     minimapResizeState = {
@@ -133,7 +144,7 @@ if (minimapResizeHandle && minimapPanel) {
       startH: minimapPanel.offsetHeight
     };
   });
-  minimapResizeHandle.addEventListener('pointermove', (e) => {
+  minimapResizeHandle.addEventListener('pointermove', e => {
     if (!minimapResizeState) return;
     const newW = Math.min(440, Math.max(150, minimapResizeState.startW + (e.clientX - minimapResizeState.startX)));
     const newH = Math.min(340, Math.max(110, minimapResizeState.startH - (e.clientY - minimapResizeState.startY)));

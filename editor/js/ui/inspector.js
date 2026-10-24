@@ -91,7 +91,9 @@ export function clearSelection() {
 }
 
 export function deleteSelectedElements() {
-  const nS = appState.selIds.size, nT = appState.selTransIds.size, nA = appState.selAnnIds.size;
+  const nS = appState.selIds.size,
+    nT = appState.selTransIds.size,
+    nA = appState.selAnnIds.size;
   if (nS + nT + nA === 0) return;
   if (nS) {
     const deletedStateIds = new Set(appState.selIds);
@@ -177,12 +179,14 @@ export function syncInspectorUI() {
         input.dataset.basePlaceholder = input.getAttribute('placeholder') || '';
       }
       input.dataset.mixed = mixed ? 'true' : 'false';
-      input.placeholder = mixed ? (placeholder || 'Valores mixtos — escribí para aplicar') : input.dataset.basePlaceholder;
+      input.placeholder = mixed
+        ? placeholder || 'Valores mixtos — escribí para aplicar'
+        : input.dataset.basePlaceholder;
       input.title = mixed ? 'La selección tiene valores distintos. Al escribir se aplican a todos.' : '';
     };
     const selectedStateList = appState.states.filter(s => appState.selIds.has(s.id));
     if (selectedStateList.length) {
-      const outputs = selectedStateList.map(s => s.output !== undefined && s.output !== null ? String(s.output) : '');
+      const outputs = selectedStateList.map(s => (s.output !== undefined && s.output !== null ? String(s.output) : ''));
       const { mixed: mixedOutput, first: firstOutput } = mixedValue(outputs);
       const outputInput = document.getElementById('batch-output-val');
       if (outputInput && document.activeElement !== outputInput) outputInput.value = mixedOutput ? '' : firstOutput;
@@ -194,7 +198,8 @@ export function syncInspectorUI() {
       const radiusNumber = document.getElementById('batch-radius-num');
       if (radiusRange && document.activeElement !== radiusRange) radiusRange.value = firstRadius;
       if (radiusNumber && document.activeElement !== radiusNumber) radiusNumber.value = mixedRadius ? '' : firstRadius;
-      if (radiusRange) radiusRange.title = mixedRadius ? 'La selección tiene radios distintos; el slider parte del primero.' : '';
+      if (radiusRange)
+        radiusRange.title = mixedRadius ? 'La selección tiene radios distintos; el slider parte del primero.' : '';
       setMixedInput(radiusNumber, mixedRadius, 'mixto');
 
       const fills = selectedStateList.map(s => s.fill || '#FFFFFF');
@@ -226,7 +231,7 @@ export function syncInspectorUI() {
 
     const selectedTransList = appState.transitions.filter(t => appState.selTransIds.has(t.id));
     if (selectedTransList.length) {
-      const labels = selectedTransList.map(t => t.label !== undefined && t.label !== null ? String(t.label) : '');
+      const labels = selectedTransList.map(t => (t.label !== undefined && t.label !== null ? String(t.label) : ''));
       const { mixed: mixedLabel, first: firstLabel } = mixedValue(labels);
       const labelInput = document.getElementById('batch-trans-label');
       if (labelInput && document.activeElement !== labelInput) labelInput.value = mixedLabel ? '' : firstLabel;
@@ -439,14 +444,30 @@ export function initInspectorListeners() {
     });
   }
 
-  bindLiveNumeric('rng-state-radius', 'num-state-radius', 26, 95, selectedState, (state, value) => {
-    state.r = value;
-  }, 'Cambiar radio de estado');
+  bindLiveNumeric(
+    'rng-state-radius',
+    'num-state-radius',
+    26,
+    95,
+    selectedState,
+    (state, value) => {
+      state.r = value;
+    },
+    'Cambiar radio de estado'
+  );
 
-  bindLiveNumeric('rng-trans-labelsize', 'inp-trans-labelsize', 10, 32, selectedTransition, (transition, value) => {
-    transition.labelSize = value;
-    appState.defaultLabelSize = value;
-  }, 'Cambiar tamaño etiqueta');
+  bindLiveNumeric(
+    'rng-trans-labelsize',
+    'inp-trans-labelsize',
+    10,
+    32,
+    selectedTransition,
+    (transition, value) => {
+      transition.labelSize = value;
+      appState.defaultLabelSize = value;
+    },
+    'Cambiar tamaño etiqueta'
+  );
 
   const btnTransLabelSizeAll = document.getElementById('btn-trans-labelsize-all');
   if (btnTransLabelSizeAll) {
@@ -465,13 +486,26 @@ export function initInspectorListeners() {
     });
   }
 
-  bindLiveNumeric('rng-ann-fontsize', 'num-ann-fontsize', 10, 48, selectedAnnotation, (annotation, value) => {
-    annotation.fontSize = value;
-  }, 'Cambiar fuente anotación');
+  bindLiveNumeric(
+    'rng-ann-fontsize',
+    'num-ann-fontsize',
+    10,
+    48,
+    selectedAnnotation,
+    (annotation, value) => {
+      annotation.fontSize = value;
+    },
+    'Cambiar fuente anotación'
+  );
 
-  bindLiveText('inp-state-name', selectedState, (state, value) => {
-    state.name = value;
-  }, 'Renombrar estado');
+  bindLiveText(
+    'inp-state-name',
+    selectedState,
+    (state, value) => {
+      state.name = value;
+    },
+    'Renombrar estado'
+  );
 
   const inpStateOutput = document.getElementById('inp-state-output');
   if (inpStateOutput) {
@@ -535,13 +569,27 @@ export function initInspectorListeners() {
     });
   }
 
-  bindLiveText('inp-trans-label', selectedTransition, (transition, value) => {
-    transition.label = value;
-  }, 'Cambiar condición flecha', { clearGeometry: true });
+  bindLiveText(
+    'inp-trans-label',
+    selectedTransition,
+    (transition, value) => {
+      transition.label = value;
+    },
+    'Cambiar condición flecha',
+    { clearGeometry: true }
+  );
 
-  bindLiveNumeric('rng-trans-width', 'inp-trans-width', 1, 8, selectedTransition, (transition, value) => {
-    transition.strokeWidth = value;
-  }, 'Cambiar grosor flecha');
+  bindLiveNumeric(
+    'rng-trans-width',
+    'inp-trans-width',
+    1,
+    8,
+    selectedTransition,
+    (transition, value) => {
+      transition.strokeWidth = value;
+    },
+    'Cambiar grosor flecha'
+  );
 
   const btnTransWidthAll = document.getElementById('btn-trans-width-all');
   if (btnTransWidthAll) {
@@ -584,19 +632,33 @@ export function initInspectorListeners() {
     });
   }
 
-  bindLiveText('inp-ann-title', selectedAnnotation, (annotation, value) => {
-    annotation.title = value;
-  }, 'Cambiar título subdiagrama');
+  bindLiveText(
+    'inp-ann-title',
+    selectedAnnotation,
+    (annotation, value) => {
+      annotation.title = value;
+    },
+    'Cambiar título subdiagrama'
+  );
 
-  bindLiveText('inp-ann-text', selectedAnnotation, (annotation, value) => {
-    annotation.text = value;
-  }, 'Cambiar texto anotación');
+  bindLiveText(
+    'inp-ann-text',
+    selectedAnnotation,
+    (annotation, value) => {
+      annotation.text = value;
+    },
+    'Cambiar texto anotación'
+  );
 
   const selAnnShape = document.getElementById('sel-ann-shape');
   if (selAnnShape) {
     selAnnShape.addEventListener('change', e => {
       const ann = appState.annotations.find(a => a.id === appState.selectedAnnId);
-      if (ann) { ann.shapeType = e.target.value; pushHistoryStep('Cambiar forma geométrica'); scheduleRender(); }
+      if (ann) {
+        ann.shapeType = e.target.value;
+        pushHistoryStep('Cambiar forma geométrica');
+        scheduleRender();
+      }
     });
   }
 
@@ -634,7 +696,10 @@ export function initInspectorListeners() {
       const ann = appState.annotations.find(a => a.id === appState.selectedAnnId);
       if (!ann || ann.type !== 'group-box') return;
       const proposedIds = appState.states.filter(s => isPointInsideBox(s.x, s.y, ann)).map(s => s.id);
-      const { added, removed } = diffSelection(getGroupMemberStates(ann).map(s => s.id), proposedIds);
+      const { added, removed } = diffSelection(
+        getGroupMemberStates(ann).map(s => s.id),
+        proposedIds
+      );
       if (added.length === 0 && removed.length === 0) {
         showToast('Los miembros del subdiagrama ya están actualizados');
         return;
@@ -658,19 +723,65 @@ export function initInspectorListeners() {
   const selectedStates = () => appState.states.filter(s => appState.selIds.has(s.id));
   const selectedTransitions = () => appState.transitions.filter(t => appState.selTransIds.has(t.id));
 
-  bindLiveText('batch-output-val', selectedStates, (s, v) => { s.output = v; }, 'Salida en lote');
-  bindLiveText('batch-trans-label', selectedTransitions, (t, v) => { t.label = v; }, 'Condición en lote');
+  bindLiveText(
+    'batch-output-val',
+    selectedStates,
+    (s, v) => {
+      s.output = v;
+    },
+    'Salida en lote'
+  );
+  bindLiveText(
+    'batch-trans-label',
+    selectedTransitions,
+    (t, v) => {
+      t.label = v;
+    },
+    'Condición en lote'
+  );
 
-  bindLiveNumeric('batch-radius-rng', 'batch-radius-num', 26, 95, selectedStates, (s, v) => { s.r = v; }, 'Radio en lote');
-  bindLiveNumeric('batch-trans-width-rng', 'batch-trans-width-num', 1, 8, selectedTransitions, (t, v) => { t.strokeWidth = v; }, 'Grosor en lote');
-  bindLiveNumeric('batch-trans-size-rng', 'batch-trans-size-num', 10, 32, selectedTransitions, (t, v) => { t.labelSize = v; }, 'Tamaño de etiqueta en lote');
+  bindLiveNumeric(
+    'batch-radius-rng',
+    'batch-radius-num',
+    26,
+    95,
+    selectedStates,
+    (s, v) => {
+      s.r = v;
+    },
+    'Radio en lote'
+  );
+  bindLiveNumeric(
+    'batch-trans-width-rng',
+    'batch-trans-width-num',
+    1,
+    8,
+    selectedTransitions,
+    (t, v) => {
+      t.strokeWidth = v;
+    },
+    'Grosor en lote'
+  );
+  bindLiveNumeric(
+    'batch-trans-size-rng',
+    'batch-trans-size-num',
+    10,
+    32,
+    selectedTransitions,
+    (t, v) => {
+      t.labelSize = v;
+    },
+    'Tamaño de etiqueta en lote'
+  );
 
   const batchTransDashed = document.getElementById('batch-trans-dashed');
   if (batchTransDashed) {
     batchTransDashed.addEventListener('change', () => {
       const selected = selectedTransitions();
       if (!selected.length) return;
-      selected.forEach(t => { t.dashed = batchTransDashed.checked; });
+      selected.forEach(t => {
+        t.dashed = batchTransDashed.checked;
+      });
       batchTransDashed.indeterminate = false;
       batchTransDashed.title = '';
       pushHistoryStep(batchTransDashed.checked ? 'Línea punteada en lote' : 'Línea sólida en lote');
@@ -683,7 +794,9 @@ export function initInspectorListeners() {
     batchTransPortal.addEventListener('change', () => {
       const selected = selectedTransitions();
       if (!selected.length) return;
-      selected.forEach(t => { t.isPortal = batchTransPortal.checked; });
+      selected.forEach(t => {
+        t.isPortal = batchTransPortal.checked;
+      });
       batchTransPortal.indeterminate = false;
       batchTransPortal.title = '';
       if (typeof geometryCache !== 'undefined' && geometryCache.clear) geometryCache.clear();
@@ -696,8 +809,13 @@ export function initInspectorListeners() {
   if (btnBatchFmtSplit) {
     btnBatchFmtSplit.addEventListener('click', () => {
       const selected = appState.states.filter(s => appState.selIds.has(s.id));
-      if (!selected.length) { showToast('Seleccioná al menos un estado'); return; }
-      selected.forEach(s => { s.format = 'split'; });
+      if (!selected.length) {
+        showToast('Seleccioná al menos un estado');
+        return;
+      }
+      selected.forEach(s => {
+        s.format = 'split';
+      });
       pushHistoryStep('Formato clásico en lote');
       syncInspectorUI();
       scheduleRender();
@@ -709,8 +827,13 @@ export function initInspectorListeners() {
   if (btnBatchFmtInline) {
     btnBatchFmtInline.addEventListener('click', () => {
       const selected = appState.states.filter(s => appState.selIds.has(s.id));
-      if (!selected.length) { showToast('Seleccioná al menos un estado'); return; }
-      selected.forEach(s => { s.format = 'inline'; });
+      if (!selected.length) {
+        showToast('Seleccioná al menos un estado');
+        return;
+      }
+      selected.forEach(s => {
+        s.format = 'inline';
+      });
       pushHistoryStep('Formato en línea en lote');
       syncInspectorUI();
       scheduleRender();

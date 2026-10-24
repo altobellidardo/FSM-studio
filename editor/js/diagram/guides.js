@@ -35,7 +35,9 @@ export function computeSmartGuides(targetId, currentX, currentY, halfW, halfH) {
 
   appState.annotations.forEach(a => {
     if (a.id === targetId) return;
-    const bounds = a.collapsed ? getCollapsedGroupPillBounds(a) : { w: a.width || 200, h: a.height || 140, cx: a.x + (a.width || 200) / 2, cy: a.y + (a.height || 140) / 2 };
+    const bounds = a.collapsed
+      ? getCollapsedGroupPillBounds(a)
+      : { w: a.width || 200, h: a.height || 140, cx: a.x + (a.width || 200) / 2, cy: a.y + (a.height || 140) / 2 };
     const aw = bounds.w;
     const ah = bounds.h;
     const acx = bounds.cx;
@@ -124,10 +126,12 @@ export function updateSmartGuidesBtn() {
   const btn = document.getElementById('btn-smart-guides');
   if (!btn) return;
   if (appState.smartGuides) {
-    btn.className = 'flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-pink-50 dark:bg-pink-950/40 text-pink-700 dark:text-pink-300 border border-pink-200 dark:border-pink-800 transition active:scale-95';
+    btn.className =
+      'flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-pink-50 dark:bg-pink-950/40 text-pink-700 dark:text-pink-300 border border-pink-200 dark:border-pink-800 transition active:scale-95';
     btn.title = 'Guías inteligentes (Activas)';
   } else {
-    btn.className = 'flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 border border-transparent transition active:scale-95';
+    btn.className =
+      'flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 border border-transparent transition active:scale-95';
     btn.title = 'Guías inteligentes (Desactivadas)';
   }
 }

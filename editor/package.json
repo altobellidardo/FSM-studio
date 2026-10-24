@@ -9,10 +9,12 @@
     "build": "bun run scripts/build.js",
     "lint": "biome lint",
     "lint:fix": "biome lint --write",
+    "format": "biome format --write",
+    "format:check": "biome format",
     "test": "bun test",
     "test:e2e": "bun run tests/e2e.mjs",
     "test:offline": "bun run tests/e2e.mjs MooreStudio.offline.html",
-    "verify": "bun run lint && bun run build && bun test && bun run test:e2e && bun run test:offline"
+    "verify": "bun run format:check && bun run lint && bun run build && bun test && bun run test:e2e && bun run test:offline"
   },
   "engines": {
     "bun": ">=1.2.0"

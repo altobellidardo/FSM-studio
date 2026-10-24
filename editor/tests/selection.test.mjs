@@ -1,11 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import {
-  countSelection,
-  describeSelection,
-  diffSelection,
-  formatNameList,
-  mixedValue
-} from '../js/core/selection.js';
+import { countSelection, describeSelection, diffSelection, formatNameList, mixedValue } from '../js/core/selection.js';
 
 describe('countSelection', () => {
   test('sums the three kinds into a total', () => {
@@ -35,9 +29,7 @@ describe('describeSelection', () => {
       '1 flecha',
       '1 anotación'
     ]);
-    expect(describeSelection({ states: 0, transitions: 0, annotations: 3 }).parts).toEqual([
-      '3 anotaciones'
-    ]);
+    expect(describeSelection({ states: 0, transitions: 0, annotations: 3 }).parts).toEqual(['3 anotaciones']);
   });
 
   test('keeps states, transitions and annotations in that order', () => {

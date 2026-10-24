@@ -3,7 +3,27 @@
  */
 import { appState, stateMap } from '../state/model.js';
 import { syncInspectorUI } from '../ui/inspector.js';
-import { HEX_RE, annotationsBackLayer, annotationsFrontLayer, computeTransitionGeometry, ensureArrowMarker, exporting, fillInk, getCollapsedGroupPillBounds, getGroupMemberStates, gridTransformLayer, handlesLayer, hexToRgb, infiniteGridRect, ink, isDark, isStateInCollapsedGroup, statesLayer, transitionsLayer, viewport } from './geometry.js';
+import {
+  HEX_RE,
+  annotationsBackLayer,
+  annotationsFrontLayer,
+  computeTransitionGeometry,
+  ensureArrowMarker,
+  exporting,
+  fillInk,
+  getCollapsedGroupPillBounds,
+  getGroupMemberStates,
+  gridTransformLayer,
+  handlesLayer,
+  hexToRgb,
+  infiniteGridRect,
+  ink,
+  isDark,
+  isStateInCollapsedGroup,
+  statesLayer,
+  transitionsLayer,
+  viewport
+} from './geometry.js';
 import { renderSmartGuides } from './guides.js';
 import { renderMinimap } from './minimap.js';
 
@@ -71,7 +91,7 @@ function renderAnnotations() {
     const isSelected = !exporting && appState.selAnnIds.has(ann.id);
     const strokeColor = ink(ann.stroke || '#6366F1');
     const fillColor = fillInk(ann.fill || '#FFFFFF');
-    const targetLayer = (ann.type === 'sticky' || ann.type === 'text') ? annotationsFrontLayer : annotationsBackLayer;
+    const targetLayer = ann.type === 'sticky' || ann.type === 'text' ? annotationsFrontLayer : annotationsBackLayer;
 
     const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
     g.dataset.annId = ann.id;
@@ -139,7 +159,6 @@ function renderAnnotations() {
         text.dataset.annAction = 'edit-title';
         text.dataset.annId = ann.id;
         g.appendChild(text);
-
       } else {
         // Unfolded Subdiagram Box
         const w = ann.width || 240;
@@ -167,7 +186,7 @@ function renderAnnotations() {
         rect.setAttribute('width', w);
         rect.setAttribute('height', h);
         rect.setAttribute('rx', '10');
-        rect.setAttribute('fill', isDark() ? 'rgba(30, 41, 59, 0.45)' : (ann.fill || 'rgba(99, 102, 241, 0.05)'));
+        rect.setAttribute('fill', isDark() ? 'rgba(30, 41, 59, 0.45)' : ann.fill || 'rgba(99, 102, 241, 0.05)');
         rect.setAttribute('stroke', strokeColor);
         rect.setAttribute('stroke-width', ann.strokeWidth || 1.8);
         if (ann.dashed) rect.setAttribute('stroke-dasharray', '6, 4');
@@ -180,7 +199,7 @@ function renderAnnotations() {
         const tintLum = (0.2126 * rgbHeader[0] + 0.7152 * rgbHeader[1] + 0.0722 * rgbHeader[2]) / 255;
         const headerInk = tintLum > 0.72 ? ink('#1E293B') : ink(tintSource);
         const headerFill = isDark()
-          ? `rgba(${Math.round(rgbHeader[0]*0.25+20)}, ${Math.round(rgbHeader[1]*0.25+26)}, ${Math.round(rgbHeader[2]*0.25+40)}, 0.85)`
+          ? `rgba(${Math.round(rgbHeader[0] * 0.25 + 20)}, ${Math.round(rgbHeader[1] * 0.25 + 26)}, ${Math.round(rgbHeader[2] * 0.25 + 40)}, 0.85)`
           : `rgba(${rgbHeader[0]}, ${rgbHeader[1]}, ${rgbHeader[2]}, 0.12)`;
 
         const headerRect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
@@ -250,7 +269,6 @@ function renderAnnotations() {
         badgeTxt.textContent = `${memberCount}`;
         g.appendChild(badgeTxt);
       }
-
     } else if (ann.type === 'sticky') {
       const w = ann.width || 180;
       const h = ann.height || 130;
@@ -275,8 +293,8 @@ function renderAnnotations() {
       card.setAttribute('width', w);
       card.setAttribute('height', h);
       card.setAttribute('rx', '8');
-      card.setAttribute('fill', isDark() ? '#1E293B' : (ann.fill || '#FEF9C3'));
-      card.setAttribute('stroke', isDark() ? '#334155' : (ann.stroke || '#FACC15'));
+      card.setAttribute('fill', isDark() ? '#1E293B' : ann.fill || '#FEF9C3');
+      card.setAttribute('stroke', isDark() ? '#334155' : ann.stroke || '#FACC15');
       card.setAttribute('stroke-width', '1.5');
       card.setAttribute('class', 'sticky-card');
       card.dataset.annId = ann.id;
@@ -294,7 +312,6 @@ function renderAnnotations() {
         t.dataset.annId = ann.id;
         g.appendChild(t);
       });
-
     } else if (ann.type === 'text') {
       const t = document.createElementNS('http://www.w3.org/2000/svg', 'text');
       t.setAttribute('x', ann.x);
@@ -308,7 +325,12 @@ function renderAnnotations() {
       g.appendChild(t);
 
       if (isSelected) {
-        const bbox = { x: ann.x - 4, y: ann.y - (ann.fontSize || 18), w: Math.max(40, (ann.text || '').length * 10), h: (ann.fontSize || 18) + 8 };
+        const bbox = {
+          x: ann.x - 4,
+          y: ann.y - (ann.fontSize || 18),
+          w: Math.max(40, (ann.text || '').length * 10),
+          h: (ann.fontSize || 18) + 8
+        };
         const halo = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
         halo.setAttribute('x', bbox.x);
         halo.setAttribute('y', bbox.y);
@@ -321,7 +343,6 @@ function renderAnnotations() {
         halo.setAttribute('stroke-dasharray', '3,3');
         g.appendChild(halo);
       }
-
     } else if (ann.type === 'shape') {
       const w = ann.width || 120;
       const h = ann.height || 80;
@@ -486,7 +507,7 @@ function renderTransitions() {
       text.setAttribute('y', geom.labelY);
       text.setAttribute('text-anchor', 'middle');
       text.setAttribute('dominant-baseline', 'central');
-      text.setAttribute('fill', geom.isPortal ? (t.color || '#E11D48') : color);
+      text.setAttribute('fill', geom.isPortal ? t.color || '#E11D48' : color);
       text.setAttribute('font-family', "'JetBrains Mono', monospace");
       text.setAttribute('font-size', fontSize);
       text.setAttribute('font-weight', '600');
@@ -526,10 +547,28 @@ function renderStates() {
     if (s.isInitial) {
       const dir = s.initialDir || 'left';
       const arrowLen = 44;
-      let x1 = -(r + arrowLen), y1 = 0, x2 = -(r + 3), y2 = 0;
-      if (dir === 'top') { x1 = 0; y1 = -(r + arrowLen); x2 = 0; y2 = -(r + 3); }
-      if (dir === 'right') { x1 = r + arrowLen; y1 = 0; x2 = r + 3; y2 = 0; }
-      if (dir === 'bottom') { x1 = 0; y1 = r + arrowLen; x2 = 0; y2 = r + 3; }
+      let x1 = -(r + arrowLen),
+        y1 = 0,
+        x2 = -(r + 3),
+        y2 = 0;
+      if (dir === 'top') {
+        x1 = 0;
+        y1 = -(r + arrowLen);
+        x2 = 0;
+        y2 = -(r + 3);
+      }
+      if (dir === 'right') {
+        x1 = r + arrowLen;
+        y1 = 0;
+        x2 = r + 3;
+        y2 = 0;
+      }
+      if (dir === 'bottom') {
+        x1 = 0;
+        y1 = r + arrowLen;
+        x2 = 0;
+        y2 = r + 3;
+      }
 
       const initMarker = ensureArrowMarker(stroke);
       const initLine = document.createElementNS('http://www.w3.org/2000/svg', 'line');
@@ -613,9 +652,8 @@ function renderStates() {
       botText.dataset.stateId = s.id;
       g.appendChild(botText);
     } else {
-      const combined = (s.output !== undefined && String(s.output).trim() !== '')
-        ? `${s.name} / ${s.output}`
-        : `${s.name}`;
+      const combined =
+        s.output !== undefined && String(s.output).trim() !== '' ? `${s.name} / ${s.output}` : `${s.name}`;
 
       const centerText = document.createElementNS('http://www.w3.org/2000/svg', 'text');
       centerText.setAttribute('x', 0);

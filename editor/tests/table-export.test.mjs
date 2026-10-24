@@ -43,7 +43,10 @@ describe('buildMooreTable', () => {
 
   test('uses a dash for a missing output and for an empty string', () => {
     const table = buildMooreTable(
-      [{ id: 'a', name: 'a' }, { id: 'b', name: 'b', output: '' }],
+      [
+        { id: 'a', name: 'a' },
+        { id: 'b', name: 'b', output: '' }
+      ],
       [],
       [],
       symbolsOf

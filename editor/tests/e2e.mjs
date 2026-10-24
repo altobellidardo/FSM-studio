@@ -30,16 +30,20 @@ if (!existsSync(distPath)) {
 
 const DEBUG_PORT = 9333 + Math.floor(Math.random() * 200);
 const userDataDir = await mkdtemp(join(tmpdir(), 'moore-e2e-'));
-const edge = spawn(edgePath, [
-  '--headless=new',
-  '--disable-gpu',
-  '--no-first-run',
-  '--no-default-browser-check',
-  '--disable-extensions',
-  `--remote-debugging-port=${DEBUG_PORT}`,
-  `--user-data-dir=${userDataDir}`,
-  'about:blank'
-], { stdio: 'ignore', windowsHide: true });
+const edge = spawn(
+  edgePath,
+  [
+    '--headless=new',
+    '--disable-gpu',
+    '--no-first-run',
+    '--no-default-browser-check',
+    '--disable-extensions',
+    `--remote-debugging-port=${DEBUG_PORT}`,
+    `--user-data-dir=${userDataDir}`,
+    'about:blank'
+  ],
+  { stdio: 'ignore', windowsHide: true }
+);
 
 const sleep = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds));
 
@@ -49,7 +53,9 @@ async function waitForDebugger() {
     try {
       const response = await fetch(`http://127.0.0.1:${DEBUG_PORT}/json/version`);
       if (response.ok) return;
-    } catch { /* still starting */ }
+    } catch {
+      /* still starting */
+    }
     await sleep(200);
   }
   throw new Error('Edge DevTools endpoint did not start');
@@ -72,7 +78,11 @@ class CDP {
         return;
       }
       if (message.method === 'Runtime.exceptionThrown') {
-        this.exceptions.push(message.params.exceptionDetails?.exception?.description || message.params.exceptionDetails?.text || 'Runtime exception');
+        this.exceptions.push(
+          message.params.exceptionDetails?.exception?.description ||
+            message.params.exceptionDetails?.text ||
+            'Runtime exception'
+        );
       }
     });
   }
@@ -97,14 +107,19 @@ class CDP {
       userGesture: true
     });
     if (result.exceptionDetails) {
-      const detail = result.exceptionDetails.exception?.description || result.exceptionDetails.text || 'evaluation failed';
+      const detail =
+        result.exceptionDetails.exception?.description || result.exceptionDetails.text || 'evaluation failed';
       throw new Error(detail);
     }
     return result.result.value;
   }
 
   close() {
-    try { this.ws.close(); } catch { /* ignore */ }
+    try {
+      this.ws.close();
+    } catch {
+      /* ignore */
+    }
   }
 }
 
@@ -131,8 +146,30 @@ function projectJson(overrides = {}) {
     ],
     annotations: [
       { id: 'g1', type: 'group-box', x: 50, y: 40, width: 350, height: 160, title: 'Grupo', memberIds: ['q0'] },
-      { id: 'sticky1', type: 'sticky', x: 700, y: 100, width: 180, height: 120, text: 'Nota 1', fill: '#FEF9C3', stroke: '#FACC15', fontSize: 13 },
-      { id: 'sticky2', type: 'sticky', x: 700, y: 300, width: 180, height: 120, text: 'Nota 2', fill: '#FEF9C3', stroke: '#FACC15', fontSize: 15 }
+      {
+        id: 'sticky1',
+        type: 'sticky',
+        x: 700,
+        y: 100,
+        width: 180,
+        height: 120,
+        text: 'Nota 1',
+        fill: '#FEF9C3',
+        stroke: '#FACC15',
+        fontSize: 13
+      },
+      {
+        id: 'sticky2',
+        type: 'sticky',
+        x: 700,
+        y: 300,
+        width: 180,
+        height: 120,
+        text: 'Nota 2',
+        fill: '#FEF9C3',
+        stroke: '#FACC15',
+        fontSize: 15
+      }
     ],
     savedViews: [],
     ...overrides
@@ -144,10 +181,9 @@ let passed = 0;
 
 try {
   await waitForDebugger();
-  const pageResponse = await fetch(
-    `http://127.0.0.1:${DEBUG_PORT}/json/new?${encodeURIComponent('about:blank')}`,
-    { method: 'PUT' }
-  );
+  const pageResponse = await fetch(`http://127.0.0.1:${DEBUG_PORT}/json/new?${encodeURIComponent('about:blank')}`, {
+    method: 'PUT'
+  });
   const page = await pageResponse.json();
   const ws = new WebSocket(page.webSocketDebuggerUrl);
   await new Promise((resolve, reject) => {
@@ -177,7 +213,9 @@ try {
     try {
       ready = await cdp.evaluate('window.__mooreReady === true');
       if (ready) break;
-    } catch { /* page still loading */ }
+    } catch {
+      /* page still loading */
+    }
     await sleep(200);
   }
   assert(ready, 'MooreStudio did not finish booting');
@@ -196,7 +234,10 @@ try {
     simulate: typeof window.MooreCore?.simulateMoore
   })`);
   assert(apiShape.features === 'object', 'MooreFeatures API missing');
-  assert(apiShape.parse === 'function' && apiShape.validate === 'function' && apiShape.simulate === 'function', 'core API missing');
+  assert(
+    apiShape.parse === 'function' && apiShape.validate === 'function' && apiShape.simulate === 'function',
+    'core API missing'
+  );
   passed++;
   console.log('✓ public API');
 
@@ -221,7 +262,10 @@ try {
   assert(importResult.stats.migratedFrom === 1, 'schema 1 file was not migrated');
   assert(importResult.stats.alphabet === 2, 'alphabet was not derived from the labels');
   assert(importResult.name === 'e2e', 'draft name was not derived from the file name');
-  assert(!(await cdp.evaluate(`document.getElementById('validator-modal').classList.contains('hidden')`)), 'import report did not open');
+  assert(
+    !(await cdp.evaluate(`document.getElementById('validator-modal').classList.contains('hidden')`)),
+    'import report did not open'
+  );
   await cdp.evaluate('window.MooreFeatures.closeValidator()');
   passed++;
   console.log('✓ JSON import + sanitization');
@@ -261,7 +305,10 @@ try {
     };
   })()`);
   assert(simulation.ok, 'simulation failed');
-  assert(JSON.stringify(simulation.outputs) === JSON.stringify(['0', '1', '0', '1']), `unexpected outputs: ${JSON.stringify(simulation.outputs)}`);
+  assert(
+    JSON.stringify(simulation.outputs) === JSON.stringify(['0', '1', '0', '1']),
+    `unexpected outputs: ${JSON.stringify(simulation.outputs)}`
+  );
   assert(JSON.stringify(simulation.states) === JSON.stringify(['q0', 'q1', 'q0', 'q1']), 'unexpected state path');
   assert(simulation.highlightActive, 'simulator highlight was not registered');
   assert(simulation.highlighted > 0, 'simulator highlight did not reach the SVG');
@@ -284,8 +331,14 @@ try {
     missingTransition.before.code === 'symbol-not-in-alphabet',
     'symbol outside Σ was not reported before the transition lookup'
   );
-  assert(missingTransition.before.at === 0 && missingTransition.before.token === '2', 'missing symbol position is wrong');
-  assert(missingTransition.ok === false && missingTransition.code === 'missing-transition', 'missing transition was not reported');
+  assert(
+    missingTransition.before.at === 0 && missingTransition.before.token === '2',
+    'missing symbol position is wrong'
+  );
+  assert(
+    missingTransition.ok === false && missingTransition.code === 'missing-transition',
+    'missing transition was not reported'
+  );
   assert(missingTransition.at === 0 && missingTransition.token === '2', 'missing transition position is wrong');
   passed++;
   console.log('✓ simulator error reporting');
@@ -308,7 +361,10 @@ try {
   assert(mixed.before.value === '', 'mixed output input should be empty');
   assert(mixed.before.placeholder.includes('Valores mixtos'), 'mixed output placeholder missing');
   assert(mixed.before.mixed === 'true', 'mixed output marker missing');
-  assert(JSON.stringify(mixed.outputs) === JSON.stringify(['Z', 'Z', '2']), `batch output did not apply live: ${JSON.stringify(mixed.outputs)}`);
+  assert(
+    JSON.stringify(mixed.outputs) === JSON.stringify(['Z', 'Z', '2']),
+    `batch output did not apply live: ${JSON.stringify(mixed.outputs)}`
+  );
   passed++;
   console.log('✓ mixed values + live batch output');
 
@@ -327,8 +383,14 @@ try {
     return { visible, fills: annotations.map(a => a.fill), sizes: annotations.map(a => a.fontSize) };
   })()`);
   assert(annotationBatch.visible, 'annotation batch section is hidden');
-  assert(annotationBatch.fills.every(fill => fill === '#FF0000'), 'annotation fill batch failed');
-  assert(annotationBatch.sizes.every(size => size === 20), 'annotation font-size batch failed');
+  assert(
+    annotationBatch.fills.every(fill => fill === '#FF0000'),
+    'annotation fill batch failed'
+  );
+  assert(
+    annotationBatch.sizes.every(size => size === 20),
+    'annotation font-size batch failed'
+  );
   passed++;
   console.log('✓ annotation batch editing');
 
@@ -420,16 +482,18 @@ try {
   console.log('✓ invalid import report');
 
   const dropped = await cdp.evaluate(`(async () => {
-    const file = new File([${JSON.stringify(JSON.stringify({
-      app: 'MooreStudio',
-      schemaVersion: 1,
-      version: '4.0',
-      states: [{ id: 's0', name: 's0', output: '0', isInitial: true }],
-      transitions: [],
-      annotations: [],
-      savedViews: [],
-      alphabet: ['0']
-    }))}], 'drop.moore.json', { type: 'application/json' });
+    const file = new File([${JSON.stringify(
+      JSON.stringify({
+        app: 'MooreStudio',
+        schemaVersion: 1,
+        version: '4.0',
+        states: [{ id: 's0', name: 's0', output: '0', isInitial: true }],
+        transitions: [],
+        annotations: [],
+        savedViews: [],
+        alphabet: ['0']
+      })
+    )}], 'drop.moore.json', { type: 'application/json' });
     const result = await window.MooreFeatures.handleFiles([file]);
     window.MooreFeatures.closeValidator();
     return { ok: result.ok, name: document.getElementById('draft-name').textContent };
@@ -440,20 +504,24 @@ try {
   console.log('✓ dropped file handler');
 
   const xss = await cdp.evaluate(`(() => {
-    const malicious = ${JSON.stringify(JSON.stringify({
-      app: 'MooreStudio',
-      schemaVersion: 1,
-      version: '4.0',
-      states: [{
-        id: 'x0',
-        name: '<img src=x onerror="window.__xss=1">',
-        output: '0',
-        isInitial: true
-      }],
-      transitions: [],
-      annotations: [],
-      savedViews: []
-    }))};
+    const malicious = ${JSON.stringify(
+      JSON.stringify({
+        app: 'MooreStudio',
+        schemaVersion: 1,
+        version: '4.0',
+        states: [
+          {
+            id: 'x0',
+            name: '<img src=x onerror="window.__xss=1">',
+            output: '0',
+            isInitial: true
+          }
+        ],
+        transitions: [],
+        annotations: [],
+        savedViews: []
+      })
+    )};
     window.MooreFeatures.importText(malicious, 'xss.moore.json');
     window.MooreFeatures.closeValidator();
     window.__MooreTest.openSearchModal();
@@ -583,8 +651,14 @@ try {
     alphabetFlow.declaredHeaders.length === 12 && alphabetFlow.declaredHeaders.includes('Próx. Estado (X=9)'),
     `declared Σ did not drive the table columns: ${JSON.stringify(alphabetFlow.declaredHeaders)}`
   );
-  assert(alphabetFlow.paletteChips.length === 10, `inspector palette is missing Σ chips: ${JSON.stringify(alphabetFlow.paletteChips)}`);
-  assert(alphabetFlow.labelAfterToggle === '1, 3', `palette toggle did not rewrite the label: ${alphabetFlow.labelAfterToggle}`);
+  assert(
+    alphabetFlow.paletteChips.length === 10,
+    `inspector palette is missing Σ chips: ${JSON.stringify(alphabetFlow.paletteChips)}`
+  );
+  assert(
+    alphabetFlow.labelAfterToggle === '1, 3',
+    `palette toggle did not rewrite the label: ${alphabetFlow.labelAfterToggle}`
+  );
   assert(
     JSON.stringify(alphabetFlow.reordered) === JSON.stringify(['0', '2', '1', '3', '4', '5', '6', '7', '8', '9']),
     `Σ reorder did not persist: ${JSON.stringify(alphabetFlow.reordered)}`
@@ -690,13 +764,27 @@ try {
 
   async function mouseDrag(fromX, fromY, toX, toY) {
     await cdp.send('Input.dispatchMouseEvent', {
-      type: 'mousePressed', x: fromX, y: fromY, button: 'left', buttons: 1, clickCount: 1
+      type: 'mousePressed',
+      x: fromX,
+      y: fromY,
+      button: 'left',
+      buttons: 1,
+      clickCount: 1
     });
     await cdp.send('Input.dispatchMouseEvent', {
-      type: 'mouseMoved', x: toX, y: toY, button: 'left', buttons: 1
+      type: 'mouseMoved',
+      x: toX,
+      y: toY,
+      button: 'left',
+      buttons: 1
     });
     await cdp.send('Input.dispatchMouseEvent', {
-      type: 'mouseReleased', x: toX, y: toY, button: 'left', buttons: 0, clickCount: 1
+      type: 'mouseReleased',
+      x: toX,
+      y: toY,
+      button: 'left',
+      buttons: 0,
+      clickCount: 1
     });
     await sleep(60);
   }
@@ -752,9 +840,7 @@ try {
     colorPicker.sv.left + colorPicker.sv.width * 0.75,
     colorPicker.sv.top + colorPicker.sv.height * 0.75
   );
-  const afterSvDrag = await cdp.evaluate(
-    `window.MooreFeatures.getAppState().states.find(s => s.id === 'qdrag').fill`
-  );
+  const afterSvDrag = await cdp.evaluate(`window.MooreFeatures.getAppState().states.find(s => s.id === 'qdrag').fill`);
   assert(afterSvDrag !== colorPicker.fill, 'dragging the saturation/value pad did not change the color');
 
   await mouseDrag(
@@ -763,9 +849,7 @@ try {
     colorPicker.hue.left + colorPicker.hue.width * 0.8,
     colorPicker.hue.top + colorPicker.hue.height / 2
   );
-  const afterHueDrag = await cdp.evaluate(
-    `window.MooreFeatures.getAppState().states.find(s => s.id === 'qdrag').fill`
-  );
+  const afterHueDrag = await cdp.evaluate(`window.MooreFeatures.getAppState().states.find(s => s.id === 'qdrag').fill`);
   assert(afterHueDrag !== afterSvDrag, 'dragging the hue bar did not change the color');
   passed++;
   console.log('✓ color picker supports dragging on pad and hue bar');
@@ -843,11 +927,15 @@ try {
     rng.dispatchEvent(new Event('input'));
     rng.dispatchEvent(new Event('change'));
   })()`);
-  const t0Width = await cdp.evaluate(`window.MooreFeatures.getAppState().transitions.find(t => t.id === 't0').strokeWidth`);
+  const t0Width = await cdp.evaluate(
+    `window.MooreFeatures.getAppState().transitions.find(t => t.id === 't0').strokeWidth`
+  );
   assert(t0Width === 5.5, `expected strokeWidth 5.5, got ${t0Width}`);
 
   await cdp.evaluate(`document.getElementById('btn-trans-width-all').click()`);
-  const allWidthsMatch = await cdp.evaluate(`window.MooreFeatures.getAppState().transitions.every(t => t.strokeWidth === 5.5)`);
+  const allWidthsMatch = await cdp.evaluate(
+    `window.MooreFeatures.getAppState().transitions.every(t => t.strokeWidth === 5.5)`
+  );
   assert(allWidthsMatch, 'not all transitions matched strokeWidth 5.5 after clicking Igualar a todas');
   passed++;
   console.log('✓ transition stroke width slider and "Igualar a todas" button');
@@ -860,7 +948,9 @@ try {
     rng.dispatchEvent(new Event('change'));
   })()`);
   await cdp.evaluate(`document.getElementById('btn-trans-labelsize-all').click()`);
-  const allLabelsMatch = await cdp.evaluate(`window.MooreFeatures.getAppState().transitions.every(t => t.labelSize === 22)`);
+  const allLabelsMatch = await cdp.evaluate(
+    `window.MooreFeatures.getAppState().transitions.every(t => t.labelSize === 22)`
+  );
   assert(allLabelsMatch, 'not all transitions matched labelSize 22 after clicking Igualar a todas');
   passed++;
   console.log('✓ transition label size "Igualar a todas" button');
@@ -894,7 +984,10 @@ try {
   await sleep(60);
 
   const newViewX = await cdp.evaluate(`window.MooreFeatures.getAppState().view.x`);
-  assert(Math.abs(newViewX - (initialViewX + 60)) <= 2, `touch did not pan canvas properly: ${newViewX} vs ${initialViewX + 60}`);
+  assert(
+    Math.abs(newViewX - (initialViewX + 60)) <= 2,
+    `touch did not pan canvas properly: ${newViewX} vs ${initialViewX + 60}`
+  );
 
   // In tablet mode, touch tapping state element must NOT select it (only pan)
   await cdp.evaluate(`(() => {
@@ -924,12 +1017,18 @@ try {
       hasSvgDefs: res.svgString.includes('<defs')
     };
   })()`);
-  assert(svgExport.width > 100 && svgExport.height > 100, `unexpected export dimensions: ${svgExport.width}x${svgExport.height}`);
+  assert(
+    svgExport.width > 100 && svgExport.height > 100,
+    `unexpected export dimensions: ${svgExport.width}x${svgExport.height}`
+  );
   assert(svgExport.hasTranslation, 'export SVG is missing translate wrapper, which causes offset elements');
   assert(svgExport.hasSvgDefs, 'export SVG is missing marker defs');
 
   const svgOpaque = await cdp.evaluate(`window.__MooreTest.buildExportSvgClone({ transparent: false }).svgString`);
-  assert(svgOpaque.includes('<rect width="100%" height="100%" fill="#FFFFFF" />'), 'opaque export is missing white background rect');
+  assert(
+    svgOpaque.includes('<rect width="100%" height="100%" fill="#FFFFFF" />'),
+    'opaque export is missing white background rect'
+  );
 
   // Test opening export preview modal
   await cdp.evaluate(`window.__MooreTest.openExportPreview('png-white')`);
@@ -973,7 +1072,9 @@ try {
 
   // Close modal
   await cdp.evaluate(`window.__MooreTest.closeExportPreview()`);
-  const modalClosed = await cdp.evaluate(`document.getElementById('export-preview-modal').classList.contains('hidden')`);
+  const modalClosed = await cdp.evaluate(
+    `document.getElementById('export-preview-modal').classList.contains('hidden')`
+  );
   assert(modalClosed, 'export preview modal did not close');
 
   passed++;
@@ -1158,18 +1259,35 @@ try {
   assert(presentation.opened.total === 3, `expected 3 saved views, got ${presentation.opened.total}`);
   assert(presentation.opened.counter === '1 / 3', `unexpected initial counter: ${presentation.opened.counter}`);
   assert(presentation.opened.title === 'Intro', `unexpected initial view title: ${presentation.opened.title}`);
-  assert(presentation.afterNext.counter === '2 / 3', `next view did not advance the counter: ${presentation.afterNext.counter}`);
-  assert(presentation.afterNext.title === 'Detalle', `next view did not update the title: ${presentation.afterNext.title}`);
+  assert(
+    presentation.afterNext.counter === '2 / 3',
+    `next view did not advance the counter: ${presentation.afterNext.counter}`
+  );
+  assert(
+    presentation.afterNext.title === 'Detalle',
+    `next view did not update the title: ${presentation.afterNext.title}`
+  );
   assert(presentation.idleImmediately === false, 'presentation controller hid immediately');
   assert(presentation.idleAfter === true, 'presentation controller did not auto-hide after idle');
   assert(presentation.idleReset === false, 'pointer move did not restore the presentation controller');
   assert(presentation.confirmVisible === true, 'deleting a view did not ask for confirmation');
   assert(presentation.afterDelete.total === 2, `view was not deleted: ${presentation.afterDelete.total} left`);
-  assert(presentation.afterDelete.counter === '2 / 2', `counter was not clamped after delete: ${presentation.afterDelete.counter}`);
-  assert(presentation.afterDelete.title === 'Cierre', `presentation jumped to an unexpected view: ${presentation.afterDelete.title}`);
+  assert(
+    presentation.afterDelete.counter === '2 / 2',
+    `counter was not clamped after delete: ${presentation.afterDelete.counter}`
+  );
+  assert(
+    presentation.afterDelete.title === 'Cierre',
+    `presentation jumped to an unexpected view: ${presentation.afterDelete.title}`
+  );
   assert(presentation.renamedTitle === 'Portada', `rename did not refresh the overlay: ${presentation.renamedTitle}`);
   assert(presentation.order.join('|') === 'Portada|Intro', `reorder produced ${presentation.order.join('|')}`);
-  assert(presentation.exited.mode === false && presentation.exited.idle === false && presentation.exited.titleHidden === true, 'leaving presentation mode did not restore the editor chrome');
+  assert(
+    presentation.exited.mode === false &&
+      presentation.exited.idle === false &&
+      presentation.exited.titleHidden === true,
+    'leaving presentation mode did not restore the editor chrome'
+  );
   passed++;
   console.log('✓ presentation mode: counter, overlay, delete, rename, reorder and idle auto-hide');
 
@@ -1186,7 +1304,15 @@ try {
   process.exitCode = 1;
 } finally {
   if (cdp) cdp.close();
-  try { edge.kill(); } catch { /* ignore */ }
+  try {
+    edge.kill();
+  } catch {
+    /* ignore */
+  }
   await sleep(300);
-  try { await rm(userDataDir, { recursive: true, force: true }); } catch { /* Windows may keep locks */ }
+  try {
+    await rm(userDataDir, { recursive: true, force: true });
+  } catch {
+    /* Windows may keep locks */
+  }
 }

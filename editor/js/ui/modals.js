@@ -5,11 +5,27 @@ import * as core from '../core/index.js';
 import { escapeHtml } from '../core/sanitize.js';
 import { renumberStates } from '../core/arrange.js';
 import { buildMooreTable, formatTableCell, tableToCsv, tableToLatex, tableToMarkdown } from '../core/table-export.js';
-import { computeTransitionGeometry, geometryCache, getCollapsedGroupPillBounds, isPointInsideBox, screenToWorld, snapValue, svg, worldToScreen } from '../diagram/geometry.js';
+import {
+  computeTransitionGeometry,
+  geometryCache,
+  getCollapsedGroupPillBounds,
+  isPointInsideBox,
+  screenToWorld,
+  snapValue,
+  svg,
+  worldToScreen
+} from '../diagram/geometry.js';
 import { scheduleRender, updateViewportTransform } from '../diagram/renderer.js';
 import { historyStack, pushHistoryStep } from '../state/history.js';
 import { appState, normalizeProjectData, rebuildStateMap, stateMap, uid } from '../state/model.js';
-import { autoSaveToStorage, deleteDraftFromIDB, drafts, flushDraft, latestDraftId, persistDrafts } from '../state/storage.js';
+import {
+  autoSaveToStorage,
+  deleteDraftFromIDB,
+  drafts,
+  flushDraft,
+  latestDraftId,
+  persistDrafts
+} from '../state/storage.js';
 import { renderAlphabetUI } from './alphabet.js';
 import { showToast } from './dom.js';
 import { clearSelection, selectAnnotation, selectState, selectTransition } from './inspector.js';
@@ -135,9 +151,12 @@ export function insertAnnotationAt(type, x, y) {
     fontSize: type === 'text' ? 18 : 13,
     shapeType: 'rect',
     collapsed: false,
-    memberIds: type === 'group-box'
-      ? appState.states.filter(s => isPointInsideBox(s.x, s.y, { x: boxX, y: boxY, width: 280, height: 200 })).map(s => s.id)
-      : []
+    memberIds:
+      type === 'group-box'
+        ? appState.states
+            .filter(s => isPointInsideBox(s.x, s.y, { x: boxX, y: boxY, width: 280, height: 200 }))
+            .map(s => s.id)
+        : []
   };
   appState.annotations.push(ann);
   selectAnnotation(ann.id);
@@ -157,7 +176,10 @@ export function toggleGroupFold(annId) {
 export function createGroupWithSelection() {
   if (appState.selIds.size === 0) return;
   const states = appState.states.filter(s => appState.selIds.has(s.id));
-  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  let minX = Infinity,
+    minY = Infinity,
+    maxX = -Infinity,
+    maxY = -Infinity;
   states.forEach(s => {
     const sr = s.r || 38;
     minX = Math.min(minX, s.x - sr);
@@ -171,8 +193,8 @@ export function createGroupWithSelection() {
     type: 'group-box',
     x: Math.round(minX - pad),
     y: Math.round(minY - pad),
-    width: Math.round(Math.max(200, (maxX - minX) + pad * 2)),
-    height: Math.round(Math.max(150, (maxY - minY) + pad * 2)),
+    width: Math.round(Math.max(200, maxX - minX + pad * 2)),
+    height: Math.round(Math.max(150, maxY - minY + pad * 2)),
     title: `Subdiagrama (${states.length} estados)`,
     text: '',
     fill: 'rgba(99, 102, 241, 0.05)',
@@ -253,7 +275,10 @@ export function fitDiagramToScreen() {
     updateViewportTransform();
     return;
   }
-  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  let minX = Infinity,
+    minY = Infinity,
+    maxX = -Infinity,
+    maxY = -Infinity;
   appState.states.forEach(s => {
     const sr = s.r || 38;
     minX = Math.min(minX, s.x - sr);
@@ -269,7 +294,10 @@ export function fitDiagramToScreen() {
     maxY = Math.max(maxY, a.y + bounds.h);
   });
   const pad = 80;
-  minX -= pad; minY -= pad; maxX += pad; maxY += pad;
+  minX -= pad;
+  minY -= pad;
+  maxX += pad;
+  maxY += pad;
   const sceneW = maxX - minX;
   const sceneH = maxY - minY;
 
@@ -282,27 +310,236 @@ export function fitDiagramToScreen() {
 }
 
 export function loadSampleMooreMachine() {
-  createDraft('Detector 101 (Moore)', [
-    { id: 's0', name: 'q0', output: '0', x: 220, y: 300, r: 38, format: 'split', isInitial: true, initialDir: 'left', isFinal: false, fill: '#FFFFFF', stroke: '#1E293B', textColor: '#0F172A' },
-    { id: 's1', name: 'q1', output: '0', x: 420, y: 300, r: 38, format: 'split', isInitial: false, isFinal: false, fill: '#FFFFFF', stroke: '#1E293B', textColor: '#0F172A' },
-    { id: 's2', name: 'q2', output: '0', x: 620, y: 300, r: 38, format: 'split', isInitial: false, isFinal: false, fill: '#FFFFFF', stroke: '#1E293B', textColor: '#0F172A' },
-    { id: 's3', name: 'q3', output: '1', x: 820, y: 300, r: 42, format: 'split', isInitial: false, isFinal: true, fill: '#F0FDF4', stroke: '#16A34A', textColor: '#14532D' }
-  ], [
-    { id: 't0', from: 's0', to: 's0', label: '0', cxOffset: 0, cyOffset: 0, loopAngle: -Math.PI / 2, loopDist: 96, labelDx: 0, labelDy: 0, labelSize: 13.5, color: '#1E293B', strokeWidth: 2.5, dashed: false },
-    { id: 't1', from: 's0', to: 's1', label: '1', cxOffset: 0, cyOffset: -20, loopAngle: 0, loopDist: 96, labelDx: 0, labelDy: 0, labelSize: 13.5, color: '#1E293B', strokeWidth: 2.5, dashed: false },
-    { id: 't2', from: 's1', to: 's1', label: '1', cxOffset: 0, cyOffset: 0, loopAngle: -Math.PI / 2, loopDist: 96, labelDx: 0, labelDy: 0, labelSize: 13.5, color: '#1E293B', strokeWidth: 2.5, dashed: false },
-    { id: 't3', from: 's1', to: 's2', label: '0', cxOffset: 0, cyOffset: -20, loopAngle: 0, loopDist: 96, labelDx: 0, labelDy: 0, labelSize: 13.5, color: '#1E293B', strokeWidth: 2.5, dashed: false },
-    { id: 't4', from: 's2', to: 's0', label: '0', cxOffset: 0, cyOffset: 70, loopAngle: 0, loopDist: 96, labelDx: 0, labelDy: 0, labelSize: 13.5, color: '#1E293B', strokeWidth: 2.5, dashed: false },
-    { id: 't5', from: 's2', to: 's3', label: '1', cxOffset: 0, cyOffset: -20, loopAngle: 0, loopDist: 96, labelDx: 0, labelDy: 0, labelSize: 13.5, color: '#16A34A', strokeWidth: 2.8, dashed: false },
-    { id: 't6', from: 's3', to: 's2', label: '0', cxOffset: 0, cyOffset: 60, loopAngle: 0, loopDist: 96, labelDx: 0, labelDy: 0, labelSize: 13.5, color: '#1E293B', strokeWidth: 2.5, dashed: false },
-    { id: 't7', from: 's3', to: 's1', label: '1', cxOffset: 0, cyOffset: -90, loopAngle: 0, loopDist: 96, labelDx: 0, labelDy: 0, labelSize: 13.5, color: '#1E293B', strokeWidth: 2.5, dashed: false }
-  ], [
-    { id: 'a0', type: 'group-box', x: 160, y: 160, width: 740, height: 260, title: 'Detector de Secuencia "101"', text: '', fill: 'rgba(99, 102, 241, 0.04)', stroke: '#6366F1', strokeWidth: 1.8, dashed: true, collapsed: false, memberIds: ['s0', 's1', 's2', 's3'] },
-    { id: 'a1', type: 'sticky', x: 160, y: 460, width: 260, height: 90, title: '', text: 'La salida λ vale 1 únicamente cuando el autómata alcanza el estado q3 (reconocimiento completo de 101).', fill: '#FEF9C3', stroke: '#FACC15', strokeWidth: 1.5, fontSize: 11, collapsed: false }
-  ], [
-    { id: 'v0', name: 'Vista General Completa', x: 0, y: 0, scale: 1, collapsedGroups: [] },
-    { id: 'v1', name: 'Enfoque en Estado Final', x: -350, y: -100, scale: 1.4, collapsedGroups: [] }
-  ], ['0', '1']);
+  createDraft(
+    'Detector 101 (Moore)',
+    [
+      {
+        id: 's0',
+        name: 'q0',
+        output: '0',
+        x: 220,
+        y: 300,
+        r: 38,
+        format: 'split',
+        isInitial: true,
+        initialDir: 'left',
+        isFinal: false,
+        fill: '#FFFFFF',
+        stroke: '#1E293B',
+        textColor: '#0F172A'
+      },
+      {
+        id: 's1',
+        name: 'q1',
+        output: '0',
+        x: 420,
+        y: 300,
+        r: 38,
+        format: 'split',
+        isInitial: false,
+        isFinal: false,
+        fill: '#FFFFFF',
+        stroke: '#1E293B',
+        textColor: '#0F172A'
+      },
+      {
+        id: 's2',
+        name: 'q2',
+        output: '0',
+        x: 620,
+        y: 300,
+        r: 38,
+        format: 'split',
+        isInitial: false,
+        isFinal: false,
+        fill: '#FFFFFF',
+        stroke: '#1E293B',
+        textColor: '#0F172A'
+      },
+      {
+        id: 's3',
+        name: 'q3',
+        output: '1',
+        x: 820,
+        y: 300,
+        r: 42,
+        format: 'split',
+        isInitial: false,
+        isFinal: true,
+        fill: '#F0FDF4',
+        stroke: '#16A34A',
+        textColor: '#14532D'
+      }
+    ],
+    [
+      {
+        id: 't0',
+        from: 's0',
+        to: 's0',
+        label: '0',
+        cxOffset: 0,
+        cyOffset: 0,
+        loopAngle: -Math.PI / 2,
+        loopDist: 96,
+        labelDx: 0,
+        labelDy: 0,
+        labelSize: 13.5,
+        color: '#1E293B',
+        strokeWidth: 2.5,
+        dashed: false
+      },
+      {
+        id: 't1',
+        from: 's0',
+        to: 's1',
+        label: '1',
+        cxOffset: 0,
+        cyOffset: -20,
+        loopAngle: 0,
+        loopDist: 96,
+        labelDx: 0,
+        labelDy: 0,
+        labelSize: 13.5,
+        color: '#1E293B',
+        strokeWidth: 2.5,
+        dashed: false
+      },
+      {
+        id: 't2',
+        from: 's1',
+        to: 's1',
+        label: '1',
+        cxOffset: 0,
+        cyOffset: 0,
+        loopAngle: -Math.PI / 2,
+        loopDist: 96,
+        labelDx: 0,
+        labelDy: 0,
+        labelSize: 13.5,
+        color: '#1E293B',
+        strokeWidth: 2.5,
+        dashed: false
+      },
+      {
+        id: 't3',
+        from: 's1',
+        to: 's2',
+        label: '0',
+        cxOffset: 0,
+        cyOffset: -20,
+        loopAngle: 0,
+        loopDist: 96,
+        labelDx: 0,
+        labelDy: 0,
+        labelSize: 13.5,
+        color: '#1E293B',
+        strokeWidth: 2.5,
+        dashed: false
+      },
+      {
+        id: 't4',
+        from: 's2',
+        to: 's0',
+        label: '0',
+        cxOffset: 0,
+        cyOffset: 70,
+        loopAngle: 0,
+        loopDist: 96,
+        labelDx: 0,
+        labelDy: 0,
+        labelSize: 13.5,
+        color: '#1E293B',
+        strokeWidth: 2.5,
+        dashed: false
+      },
+      {
+        id: 't5',
+        from: 's2',
+        to: 's3',
+        label: '1',
+        cxOffset: 0,
+        cyOffset: -20,
+        loopAngle: 0,
+        loopDist: 96,
+        labelDx: 0,
+        labelDy: 0,
+        labelSize: 13.5,
+        color: '#16A34A',
+        strokeWidth: 2.8,
+        dashed: false
+      },
+      {
+        id: 't6',
+        from: 's3',
+        to: 's2',
+        label: '0',
+        cxOffset: 0,
+        cyOffset: 60,
+        loopAngle: 0,
+        loopDist: 96,
+        labelDx: 0,
+        labelDy: 0,
+        labelSize: 13.5,
+        color: '#1E293B',
+        strokeWidth: 2.5,
+        dashed: false
+      },
+      {
+        id: 't7',
+        from: 's3',
+        to: 's1',
+        label: '1',
+        cxOffset: 0,
+        cyOffset: -90,
+        loopAngle: 0,
+        loopDist: 96,
+        labelDx: 0,
+        labelDy: 0,
+        labelSize: 13.5,
+        color: '#1E293B',
+        strokeWidth: 2.5,
+        dashed: false
+      }
+    ],
+    [
+      {
+        id: 'a0',
+        type: 'group-box',
+        x: 160,
+        y: 160,
+        width: 740,
+        height: 260,
+        title: 'Detector de Secuencia "101"',
+        text: '',
+        fill: 'rgba(99, 102, 241, 0.04)',
+        stroke: '#6366F1',
+        strokeWidth: 1.8,
+        dashed: true,
+        collapsed: false,
+        memberIds: ['s0', 's1', 's2', 's3']
+      },
+      {
+        id: 'a1',
+        type: 'sticky',
+        x: 160,
+        y: 460,
+        width: 260,
+        height: 90,
+        title: '',
+        text: 'La salida λ vale 1 únicamente cuando el autómata alcanza el estado q3 (reconocimiento completo de 101).',
+        fill: '#FEF9C3',
+        stroke: '#FACC15',
+        strokeWidth: 1.5,
+        fontSize: 11,
+        collapsed: false
+      }
+    ],
+    [
+      { id: 'v0', name: 'Vista General Completa', x: 0, y: 0, scale: 1, collapsedGroups: [] },
+      { id: 'v1', name: 'Enfoque en Estado Final', x: -350, y: -100, scale: 1.4, collapsedGroups: [] }
+    ],
+    ['0', '1']
+  );
 }
 
 /* ------------------------------------------------------------------ */
@@ -424,7 +661,7 @@ export function exitPresentationMode() {
     title.classList.add('hidden');
   }
   if (isPresentationFullscreen()) {
-    document.exitFullscreen().catch(() => { });
+    document.exitFullscreen().catch(() => {});
   }
   updatePresentationChrome();
   scheduleRender();
@@ -601,17 +838,21 @@ function renderSavedViewsList() {
   const list = document.getElementById('saved-views-list');
   if (!list) return;
   if (appState.savedViews.length === 0) {
-    list.innerHTML = '<div class="text-xs text-slate-400 py-3 text-center">No hay vistas guardadas todavía. Ajustá el zoom y guardá tu primera vista.</div>';
+    list.innerHTML =
+      '<div class="text-xs text-slate-400 py-3 text-center">No hay vistas guardadas todavía. Ajustá el zoom y guardá tu primera vista.</div>';
     return;
   }
   const total = appState.savedViews.length;
   const activeId = appState.savedViews[appState.presentationIndex]?.id;
-  list.innerHTML = appState.savedViews.map((v, i) => {
-    const isActive = v.id === activeId;
-    return `
-    <div class="flex items-center justify-between gap-2 p-2 rounded-xl border text-xs ${isActive
+  list.innerHTML = appState.savedViews
+    .map((v, i) => {
+      const isActive = v.id === activeId;
+      return `
+    <div class="flex items-center justify-between gap-2 p-2 rounded-xl border text-xs ${
+      isActive
         ? 'border-indigo-400 dark:border-indigo-600 bg-indigo-50/60 dark:bg-indigo-950/30'
-        : 'border-slate-200 dark:border-slate-800'}">
+        : 'border-slate-200 dark:border-slate-800'
+    }">
       <div class="flex items-center gap-2 min-w-0">
         <span class="font-bold text-slate-400">${i + 1}.</span>
         <span class="font-semibold text-slate-700 dark:text-slate-200 truncate">${escapeHtml(v.name)}</span>
@@ -625,7 +866,8 @@ function renderSavedViewsList() {
       </div>
     </div>
   `;
-  }).join('');
+    })
+    .join('');
   if (window.lucide && typeof window.lucide.createIcons === 'function') {
     window.lucide.createIcons();
   }
@@ -653,18 +895,29 @@ export function closeSearchModal() {
 export function renderSearchResults(filter) {
   const list = document.getElementById('search-results-list');
   if (!list) return;
-  const filtered = appState.states.filter(s => (s.name || '').toLowerCase().includes(filter) || String(s.output || '').toLowerCase().includes(filter));
+  const filtered = appState.states.filter(
+    s =>
+      (s.name || '').toLowerCase().includes(filter) ||
+      String(s.output || '')
+        .toLowerCase()
+        .includes(filter)
+  );
   if (filtered.length === 0) {
-    list.innerHTML = '<div class="text-xs text-slate-400 py-4 text-center">No se encontraron estados coincidentes</div>';
+    list.innerHTML =
+      '<div class="text-xs text-slate-400 py-4 text-center">No se encontraron estados coincidentes</div>';
     return;
   }
-  list.innerHTML = filtered.map(s => `
+  list.innerHTML = filtered
+    .map(
+      s => `
     <div data-st-id="${s.id}" class="flex items-center gap-2 p-2 rounded-xl border border-slate-200 dark:border-slate-800">
       <input type="text" class="st-name-edit w-24 px-2 py-1 rounded bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-mono font-bold text-slate-800 dark:text-slate-100" value="${escapeHtml(s.name)}" />
       <input type="text" class="st-out-edit w-16 px-2 py-1 rounded bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-mono text-slate-800 dark:text-slate-100" value="${escapeHtml(s.output)}" />
       <button data-act="focus-state" class="px-2.5 py-1 text-xs font-semibold bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 rounded-lg ml-auto">Centrar</button>
     </div>
-  `).join('');
+  `
+    )
+    .join('');
 }
 
 /* ------------------------------------------------------------------ */
@@ -709,7 +962,8 @@ export function renderMooreTable() {
   const content = document.getElementById('table-modal-content');
   if (!content) return;
   if (appState.states.length === 0) {
-    content.innerHTML = '<div class="text-xs text-slate-400 py-6 text-center">El diagrama no tiene estados para tabular</div>';
+    content.innerHTML =
+      '<div class="text-xs text-slate-400 py-6 text-center">El diagrama no tiene estados para tabular</div>';
     return;
   }
   const inputs = alphabetSymbols();
@@ -804,23 +1058,43 @@ function deleteDraft(id) {
 export function renderProjectModal() {
   if (!draftList) return;
   const ids = Object.keys(drafts.items).sort((a, b) => (drafts.items[b].updated || 0) - (drafts.items[a].updated || 0));
-  draftList.innerHTML = ids.map(id => {
-    const d = drafts.items[id], cur = id === drafts.currentId;
-    const when = new Date(d.updated || Date.now()).toLocaleString('es-AR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
-    return `<div data-id="${id}" class="flex items-center gap-2 p-2 rounded-xl border ${cur ? 'border-indigo-600 bg-indigo-50 dark:bg-indigo-950/40' : 'border-slate-200 dark:border-slate-800'}">
+  draftList.innerHTML = ids
+    .map(id => {
+      const d = drafts.items[id],
+        cur = id === drafts.currentId;
+      const when = new Date(d.updated || Date.now()).toLocaleString('es-AR', {
+        day: '2-digit',
+        month: 'short',
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+      return `<div data-id="${id}" class="flex items-center gap-2 p-2 rounded-xl border ${cur ? 'border-indigo-600 bg-indigo-50 dark:bg-indigo-950/40' : 'border-slate-200 dark:border-slate-800'}">
       <input type="text" class="dr-name flex-1 min-w-0 px-2 py-1.5 rounded-lg bg-transparent text-xs font-semibold text-slate-800 dark:text-slate-100 focus:outline-none" value="${escapeHtml(d.name)}" />
       <span class="text-[11px] text-slate-400 whitespace-nowrap">${when}</span>
       ${cur ? '<span class="px-2 py-1 text-[11px] font-bold text-indigo-600">Actual</span>' : '<button data-act="open" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-indigo-600 text-white">Abrir</button>'}
       <button data-act="del" class="p-1 text-rose-600 hover:bg-rose-50 rounded-lg"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
     </div>`;
-  }).join('');
+    })
+    .join('');
   if (window.lucide && typeof window.lucide.createIcons === 'function') {
     window.lucide.createIcons();
   }
 }
 
-function openProject() { flushDraft(); renderProjectModal(); if (projectModal) { projectModal.classList.remove('hidden'); projectModal.classList.add('flex'); } }
-export function closeProject() { if (projectModal) { projectModal.classList.add('hidden'); projectModal.classList.remove('flex'); } }
+function openProject() {
+  flushDraft();
+  renderProjectModal();
+  if (projectModal) {
+    projectModal.classList.remove('hidden');
+    projectModal.classList.add('flex');
+  }
+}
+export function closeProject() {
+  if (projectModal) {
+    projectModal.classList.add('hidden');
+    projectModal.classList.remove('flex');
+  }
+}
 
 let confirmCallback = null;
 export function openConfirmModal(title, msg, onOk) {
@@ -907,8 +1181,13 @@ export function initModalsUI() {
       const btn = e.target.closest('[data-act]');
       if (!btn) return;
       const id = btn.closest('[data-id]').dataset.id;
-      if (btn.dataset.act === 'open') { openDraft(id, false); closeProject(); }
-      else openConfirmModal('¿Eliminar este borrador?', 'Se borrará permanentemente de este navegador.', () => deleteDraft(id));
+      if (btn.dataset.act === 'open') {
+        openDraft(id, false);
+        closeProject();
+      } else
+        openConfirmModal('¿Eliminar este borrador?', 'Se borrará permanentemente de este navegador.', () =>
+          deleteDraft(id)
+        );
     });
   }
 
@@ -990,7 +1269,7 @@ export function initModalsUI() {
 
   const presViewsSelect = document.getElementById('pres-views-select');
   if (presViewsSelect) {
-    presViewsSelect.addEventListener('change', (e) => {
+    presViewsSelect.addEventListener('change', e => {
       const id = e.target.value;
       const idx = appState.savedViews.findIndex(v => v.id === id);
       if (idx !== -1) goToPresentationIndex(idx);
@@ -1021,12 +1300,20 @@ export function initModalsUI() {
     presentationBar.addEventListener('pointerleave', armPresentationIdle);
     presentationBar.addEventListener('focusin', releasePresentationIdle);
   }
-  document.addEventListener('pointermove', () => {
-    if (appState.presentationActive) armPresentationIdle();
-  }, { passive: true });
-  document.addEventListener('pointerdown', () => {
-    if (appState.presentationActive) armPresentationIdle();
-  }, { passive: true });
+  document.addEventListener(
+    'pointermove',
+    () => {
+      if (appState.presentationActive) armPresentationIdle();
+    },
+    { passive: true }
+  );
+  document.addEventListener(
+    'pointerdown',
+    () => {
+      if (appState.presentationActive) armPresentationIdle();
+    },
+    { passive: true }
+  );
   document.addEventListener('keydown', () => {
     if (appState.presentationActive) armPresentationIdle();
   });
@@ -1056,7 +1343,7 @@ export function initModalsUI() {
 
   const savedViewsList = document.getElementById('saved-views-list');
   if (savedViewsList) {
-    savedViewsList.addEventListener('click', (e) => {
+    savedViewsList.addEventListener('click', e => {
       const applyBtn = e.target.closest('[data-apply-view]');
       if (applyBtn) {
         const id = applyBtn.dataset.applyView;
@@ -1133,26 +1420,36 @@ export function initModalsUI() {
         );
       } else if (fmt === 'png') {
         const cols = ['Estado (Q)', 'Salida (λ)', ...alphabet.map(s => `Entrada ${s}`)];
-        const colW = 130, rowH = 42, pad = 24;
+        const colW = 130,
+          rowH = 42,
+          pad = 24;
         const width = cols.length * colW + pad * 2;
         const height = (table.rows.length + 1) * rowH + pad * 2;
         const cvs = document.createElement('canvas');
-        cvs.width = width * 2; cvs.height = height * 2;
+        cvs.width = width * 2;
+        cvs.height = height * 2;
         const ctx = cvs.getContext('2d');
         ctx.scale(2, 2);
         ctx.fillStyle = '#FFFFFF';
         ctx.fillRect(0, 0, width, height);
         ctx.fillStyle = '#F8FAFC';
         ctx.fillRect(pad, pad, width - pad * 2, rowH);
-        ctx.strokeStyle = '#E2E8F0'; ctx.lineWidth = 1;
+        ctx.strokeStyle = '#E2E8F0';
+        ctx.lineWidth = 1;
         ctx.strokeRect(pad, pad, width - pad * 2, height - pad * 2);
-        ctx.font = 'bold 12px Inter, sans-serif'; ctx.fillStyle = '#0F172A'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.font = 'bold 12px Inter, sans-serif';
+        ctx.fillStyle = '#0F172A';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
         cols.forEach((col, idx) => {
           ctx.fillText(col, pad + idx * colW + colW / 2, pad + rowH / 2);
         });
         table.rows.forEach((r, rIdx) => {
           const y = pad + (rIdx + 1) * rowH;
-          ctx.beginPath(); ctx.moveTo(pad, y); ctx.lineTo(width - pad, y); ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(pad, y);
+          ctx.lineTo(width - pad, y);
+          ctx.stroke();
           const cells = [r.displayName, r.output, ...r.next.map(formatTableCell)];
           cells.forEach((val, cIdx) => {
             ctx.font = cIdx === 0 ? 'bold 12px "JetBrains Mono", monospace' : '12px "JetBrains Mono", monospace';
@@ -1172,7 +1469,7 @@ export function initModalsUI() {
   const btnAnnMenu = document.getElementById('btn-annotation-menu');
   const annDropdown = document.getElementById('annotation-dropdown');
   if (btnAnnMenu && annDropdown) {
-    btnAnnMenu.addEventListener('click', (e) => {
+    btnAnnMenu.addEventListener('click', e => {
       e.stopPropagation();
       annDropdown.classList.toggle('hidden');
     });
@@ -1185,7 +1482,7 @@ export function initModalsUI() {
         insertAnnotationAt(type, snapValue(center.x), snapValue(center.y));
       });
     });
-    document.addEventListener('click', (e) => {
+    document.addEventListener('click', e => {
       if (!btnAnnMenu.contains(e.target) && !annDropdown.contains(e.target)) closeAnnotationDropdown();
     });
   }
