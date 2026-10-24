@@ -2,11 +2,11 @@
  * Moore machine state minimizer (Hopcroft / Moore partition refinement algorithm).
  * Pure domain logic: never mutates the original project, never touches the DOM.
  */
-(function (root, factory) {
+((root, factory) => {
   const api = factory(root);
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.MooreCore = Object.assign(root.MooreCore || {}, api);
-})(typeof globalThis !== 'undefined' ? globalThis : this, function (root) {
+})(typeof globalThis !== 'undefined' ? globalThis : this, (root) => {
   'use strict';
 
   // Required in CommonJS tests; skipped in the browser bundle.
@@ -63,7 +63,7 @@
 
     // Build transition table: Map(fromId -> Map(symbol -> toId))
     const delta = new Map();
-    states.forEach(s => delta.set(s.id, new Map()));
+    states.forEach(s => { delta.set(s.id, new Map()); });
 
     const alphabetSet = new Set();
     let hasNonDeterminism = false;

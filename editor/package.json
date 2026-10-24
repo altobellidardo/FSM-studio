@@ -7,12 +7,17 @@
   "scripts": {
     "dev": "bun run scripts/dev.js",
     "build": "bun run scripts/build.js",
+    "lint": "biome lint",
+    "lint:fix": "biome lint --write",
     "test": "bun test",
     "test:e2e": "bun run tests/e2e.mjs",
     "test:offline": "bun run tests/e2e.mjs MooreStudio.offline.html",
-    "verify": "bun run build && bun test && bun run test:e2e && bun run test:offline"
+    "verify": "bun run lint && bun run build && bun test && bun run test:e2e && bun run test:offline"
   },
   "engines": {
     "bun": ">=1.2.0"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.2"
   }
 }

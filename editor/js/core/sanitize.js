@@ -3,11 +3,11 @@
  * Pure, dependency-free helpers shared by the browser app, import pipeline and tests.
  * This file is written as a classic script so it also works from file:// without CORS issues.
  */
-(function (root, factory) {
+((root, factory) => {
   const api = factory();
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.MooreCore = Object.assign(root.MooreCore || {}, api);
-})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+})(typeof globalThis !== 'undefined' ? globalThis : this, () => {
   'use strict';
 
   const LIMITS = Object.freeze({
@@ -53,6 +53,7 @@
   function cleanText(value, maxLength) {
     const max = maxLength || LIMITS.text;
     return String(value === undefined || value === null ? '' : value)
+      // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are exactly what this sanitizer must strip
       .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
       .slice(0, max);
   }

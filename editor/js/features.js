@@ -8,7 +8,7 @@
  * Loaded as a classic script after app.js so it can use the editor's
  * existing globals without turning the whole app into an ES module.
  */
-(function () {
+(() => {
   'use strict';
 
   const core = window.MooreCore || {};
@@ -193,14 +193,14 @@
       title.className = 'text-[10px] font-bold uppercase tracking-wider text-rose-500';
       title.textContent = `Errores (${errors.length})`;
       body.appendChild(title);
-      errors.forEach(finding => body.appendChild(findingRow(finding)));
+      errors.forEach(finding => { body.appendChild(findingRow(finding)); });
     }
     if (warnings.length) {
       const title = document.createElement('div');
       title.className = 'text-[10px] font-bold uppercase tracking-wider text-amber-500 pt-1';
       title.textContent = `Advertencias (${warnings.length})`;
       body.appendChild(title);
-      warnings.forEach(finding => body.appendChild(findingRow(finding)));
+      warnings.forEach(finding => { body.appendChild(findingRow(finding)); });
     }
   }
 

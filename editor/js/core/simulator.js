@@ -2,11 +2,11 @@
  * Moore machine step-by-step simulator.
  * Pure function: takes a project and a word, returns a trace without mutating state.
  */
-(function (root, factory) {
+((root, factory) => {
   const api = factory(root);
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.MooreCore = Object.assign(root.MooreCore || {}, api);
-})(typeof globalThis !== 'undefined' ? globalThis : this, function (root) {
+})(typeof globalThis !== 'undefined' ? globalThis : this, (root) => {
   'use strict';
 
   // Required in CommonJS tests; skipped in the browser bundle.
@@ -64,7 +64,7 @@
     }
 
     const stateMap = new Map();
-    states.forEach(state => stateMap.set(String(state.id), state));
+    states.forEach(state => { stateMap.set(String(state.id), state); });
     const initialStates = states.filter(state => state && state.isInitial);
 
     if (initialStates.length === 0) {

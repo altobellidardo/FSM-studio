@@ -3,11 +3,11 @@
  * Parses an exported .moore.json, repairs identifiers, drops dangling references
  * and clamps every field to the ranges used by the editor.
  */
-(function (root, factory) {
+((root, factory) => {
   const api = factory(root);
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.MooreCore = Object.assign(root.MooreCore || {}, api);
-})(typeof globalThis !== 'undefined' ? globalThis : this, function (root) {
+})(typeof globalThis !== 'undefined' ? globalThis : this, (root) => {
   'use strict';
 
   // Required in CommonJS tests; skipped in the browser bundle.
@@ -164,7 +164,7 @@
       }
 
       const oldId = entry.id === undefined || entry.id === null ? `st_${index}` : String(entry.id);
-      let id = uniqueId(cleanId(oldId, `st_${index}`), usedStateIds);
+      const id = uniqueId(cleanId(oldId, `st_${index}`), usedStateIds);
       if (id !== oldId) {
         pushWarning(warnings, `ID de estado "${cleanText(oldId, 40)}" normalizado a "${id}".`);
       }
@@ -292,7 +292,7 @@
       const defaultFill = type === 'sticky' ? '#FEF9C3' : type === 'group-box' ? 'rgba(99, 102, 241, 0.05)' : '#FFFFFF';
       const defaultStroke = type === 'sticky' ? '#FACC15' : type === 'group-box' ? '#6366F1' : '#64748B';
 
-      let memberIds = [];
+      const memberIds = [];
       if (type === 'group-box' && Array.isArray(entry.memberIds)) {
         const seen = new Set();
         entry.memberIds.forEach(member => {

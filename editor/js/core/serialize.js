@@ -2,11 +2,11 @@
  * Project serialization for exported .moore.json files.
  * Keeping this in the core makes the export contract testable without a browser.
  */
-(function (root, factory) {
+((root, factory) => {
   const api = factory(root);
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.MooreCore = Object.assign(root.MooreCore || {}, api);
-})(typeof globalThis !== 'undefined' ? globalThis : this, function (root) {
+})(typeof globalThis !== 'undefined' ? globalThis : this, (root) => {
   'use strict';
 
   // Required in CommonJS tests; skipped in the browser bundle.

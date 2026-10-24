@@ -65,7 +65,7 @@ function generateMiniSvgThumb() {
   const w = Math.max(10, maxX - minX);
   const h = Math.max(10, maxY - minY);
 
-  let svgParts = [`<svg viewBox="${minX} ${minY} ${w} ${h}" class="w-full h-full bg-slate-50 dark:bg-slate-800 rounded">`];
+  const svgParts = [`<svg viewBox="${minX} ${minY} ${w} ${h}" class="w-full h-full bg-slate-50 dark:bg-slate-800 rounded">`];
   appState.annotations.forEach(a => {
     if (a.type === 'group-box') {
       svgParts.push(`<rect x="${a.x}" y="${a.y}" width="${a.width}" height="${a.height}" fill="rgba(99,102,241,0.12)" stroke="#6366F1" stroke-width="2" rx="6" />`);

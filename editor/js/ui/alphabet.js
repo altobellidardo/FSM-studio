@@ -7,7 +7,7 @@
  *
  * Exposes: initAlphabetUI, renderAlphabetUI, renderTransitionAlphabetPalette
  */
-(function () {
+(() => {
   'use strict';
 
   const core = window.MooreCore || {};
@@ -109,7 +109,7 @@
         empty.textContent = 'Sin alfabeto declarado: se deduce de las etiquetas.';
         chipsHost.appendChild(empty);
       } else {
-        alphabet().forEach((symbol, index) => chipsHost.appendChild(chipButton(symbol, index, alphabet().length)));
+        alphabet().forEach((symbol, index) => { chipsHost.appendChild(chipButton(symbol, index, alphabet().length)); });
       }
     }
 
@@ -199,7 +199,7 @@
     if (!text) return;
 
     const parsed = core.parseLabel(text, { maxSymbols: core.MAX_ALPHABET_SIZE || 64 });
-    parsed.warnings.forEach(warning => toast(warning.message));
+    parsed.warnings.forEach(warning => { toast(warning.message); });
     if (!parsed.symbols.length) return;
 
     const current = alphabet();

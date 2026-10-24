@@ -94,7 +94,7 @@ const appState = {
 const stateMap = new Map();
 function rebuildStateMap() {
   stateMap.clear();
-  appState.states.forEach(s => stateMap.set(s.id, s));
+  appState.states.forEach(s => { stateMap.set(s.id, s); });
 }
 
 function normalizeProjectData(states = [], transitions = [], annotations = [], savedViews = [], alphabet = null) {

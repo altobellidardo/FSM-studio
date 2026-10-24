@@ -509,7 +509,7 @@ function smoothCameraTransition(targetView, duration = 650) {
   const startTime = performance.now();
 
   function easeInOutCubic(t) {
-    return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    return t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
   }
 
   function step(now) {

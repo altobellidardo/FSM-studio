@@ -40,7 +40,7 @@ function syncTabletModeUI() {
 }
 
 const activePointers = new Map();
-let gestureState = {
+const gestureState = {
   isPinching: false,
   initialPinchDist: 0,
   initialScale: 1,

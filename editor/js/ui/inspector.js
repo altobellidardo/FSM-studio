@@ -757,7 +757,7 @@ function initInspectorListeners() {
     input.addEventListener('input', () => {
       const selected = getSelected();
       if (!selected.length) return;
-      selected.forEach(el => setValue(el, input.value));
+      selected.forEach(el => { setValue(el, input.value); });
       input.dataset.mixed = 'false';
       input.title = '';
       scheduleRender();
@@ -780,7 +780,7 @@ function initInspectorListeners() {
       v = Math.min(max, Math.max(min, v));
       const selected = getSelected();
       if (!selected.length) return;
-      selected.forEach(el => setValue(el, v));
+      selected.forEach(el => { setValue(el, v); });
       rng.title = '';
       num.dataset.mixed = 'false';
       num.title = '';
@@ -881,17 +881,17 @@ function initInspectorListeners() {
       const selected = appState.states.filter(s => appState.selIds.has(s.id));
       if (selected.length < 2) return;
 
-      let minX = Math.min(...selected.map(s => s.x));
-      let maxX = Math.max(...selected.map(s => s.x));
-      let minY = Math.min(...selected.map(s => s.y));
-      let maxY = Math.max(...selected.map(s => s.y));
+      const minX = Math.min(...selected.map(s => s.x));
+      const maxX = Math.max(...selected.map(s => s.x));
+      const minY = Math.min(...selected.map(s => s.y));
+      const maxY = Math.max(...selected.map(s => s.y));
 
-      if (alignType === 'left') selected.forEach(s => s.x = minX);
-      if (alignType === 'right') selected.forEach(s => s.x = maxX);
-      if (alignType === 'hcenter') { const mid = (minX + maxX) / 2; selected.forEach(s => s.x = mid); }
-      if (alignType === 'top') selected.forEach(s => s.y = minY);
-      if (alignType === 'bottom') selected.forEach(s => s.y = maxY);
-      if (alignType === 'vcenter') { const mid = (minY + maxY) / 2; selected.forEach(s => s.y = mid); }
+      if (alignType === 'left') selected.forEach(s => { s.x = minX; });
+      if (alignType === 'right') selected.forEach(s => { s.x = maxX; });
+      if (alignType === 'hcenter') { const mid = (minX + maxX) / 2; selected.forEach(s => { s.x = mid; }); }
+      if (alignType === 'top') selected.forEach(s => { s.y = minY; });
+      if (alignType === 'bottom') selected.forEach(s => { s.y = maxY; });
+      if (alignType === 'vcenter') { const mid = (minY + maxY) / 2; selected.forEach(s => { s.y = mid; }); }
 
       geometryCache.clear();
       pushHistoryStep(`Alinear estados (${alignType})`);

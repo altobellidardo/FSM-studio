@@ -10,11 +10,11 @@
  *
  * Pure functions: never touch the DOM, never mutate their arguments.
  */
-(function (root, factory) {
+((root, factory) => {
   const api = factory();
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.MooreCore = Object.assign(root.MooreCore || {}, api);
-})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+})(typeof globalThis !== 'undefined' ? globalThis : this, () => {
   'use strict';
 
   const MAX_RANGE_SPAN = 512;

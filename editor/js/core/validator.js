@@ -2,11 +2,11 @@
  * Moore machine structural validator.
  * Pure function: never mutates the project, never touches the DOM.
  */
-(function (root, factory) {
+((root, factory) => {
   const api = factory(root);
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.MooreCore = Object.assign(root.MooreCore || {}, api);
-})(typeof globalThis !== 'undefined' ? globalThis : this, function (root) {
+})(typeof globalThis !== 'undefined' ? globalThis : this, (root) => {
   'use strict';
 
   // Required in CommonJS tests; skipped in the browser bundle.
@@ -92,7 +92,7 @@
       if (!outgoing.has(from)) outgoing.set(from, []);
       outgoing.get(from).push({ transition, symbols, to });
 
-      symbols.forEach(symbol => alphabetSet.add(symbol));
+      symbols.forEach(symbol => { alphabetSet.add(symbol); });
     });
 
     if (emptyLabels > 0) {

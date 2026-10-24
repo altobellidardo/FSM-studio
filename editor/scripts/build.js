@@ -221,6 +221,7 @@ function minifyHtml(input) {
     .replace(/\s+\/>/g, '/>')
     .trim();
 
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: NUL is the placeholder marker the minifier restores
   return output.replace(/\u0000(\d+)\u0000/g, (_, index) => protectedBlocks[Number(index)]);
 }
 
