@@ -166,7 +166,7 @@ export function insertAnnotationAt(type, x, y) {
 
 export function toggleGroupFold(annId) {
   const ann = appState.annotations.find(a => a.id === annId);
-  if (!ann || ann.type !== 'group-box') return;
+  if (ann?.type !== 'group-box') return;
   ann.collapsed = !ann.collapsed;
   geometryCache.clear();
   pushHistoryStep(ann.collapsed ? `Plegar ${ann.title}` : `Desplegar ${ann.title}`);
@@ -951,8 +951,8 @@ function alphabetSymbols() {
 
 function transitionSymbols(transition) {
   const api = core;
-  if (typeof api.expandSymbols === 'function') return api.expandSymbols(transition && transition.label);
-  return String((transition && transition.label) || '')
+  if (typeof api.expandSymbols === 'function') return api.expandSymbols(transition?.label);
+  return String(transition?.label || '')
     .split(/[,/]/)
     .map(part => part.trim())
     .filter(Boolean);
@@ -1280,7 +1280,7 @@ export function initModalsUI() {
   if (btnPresSaveView) {
     btnPresSaveView.addEventListener('click', () => {
       const name = prompt('Nombre para esta vista de cámara:');
-      if (name && name.trim()) saveCurrentView(name.trim());
+      if (name?.trim()) saveCurrentView(name.trim());
     });
   }
 
@@ -1398,7 +1398,7 @@ export function initModalsUI() {
       const table = buildMooreTable(appState.states, appState.transitions, alphabet, transitionSymbols);
 
       if (fmt === 'csv') {
-        const blob = new Blob(['\uFEFF' + tableToCsv(table)], { type: 'text/csv;charset=utf-8' });
+        const blob = new Blob([`\uFEFF${tableToCsv(table)}`], { type: 'text/csv;charset=utf-8' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;

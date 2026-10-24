@@ -112,7 +112,7 @@ export function tableToMarkdown(table) {
  */
 export function tableToLatex(table) {
   const BS = '\\';
-  const columns = 'l' + 'c'.repeat(table.alphabet.length + 1);
+  const columns = `l${'c'.repeat(table.alphabet.length + 1)}`;
   const headers = ['Estado $Q$', `Salida $${BS}lambda$`, ...table.alphabet.map(symbol => `$${BS}delta(q, ${symbol})$`)];
 
   const body = table.rows

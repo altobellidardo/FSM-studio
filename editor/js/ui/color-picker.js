@@ -119,10 +119,10 @@ function cpRender() {
   const k = document.getElementById('cp-svk'),
     hk = document.getElementById('cp-hk');
   if (k) {
-    k.style.left = cp.s * 100 + '%';
-    k.style.top = (1 - cp.v) * 100 + '%';
+    k.style.left = `${cp.s * 100}%`;
+    k.style.top = `${(1 - cp.v) * 100}%`;
   }
-  if (hk) hk.style.left = (cp.h / 360) * 100 + '%';
+  if (hk) hk.style.left = `${(cp.h / 360) * 100}%`;
   const prev = document.getElementById('cp-prev');
   if (prev) prev.style.backgroundColor = hex;
   if (cpHex && document.activeElement !== cpHex) cpHex.value = hex;
@@ -206,7 +206,7 @@ if (cpHex) {
     if (!cp) return;
     const v = cpHex.value.trim();
     if (/^#?[0-9a-f]{6}$/i.test(v)) {
-      const [a, s, b] = rgbToHsv(...hexToRgb(v.startsWith('#') ? v : '#' + v));
+      const [a, s, b] = rgbToHsv(...hexToRgb(v.startsWith('#') ? v : `#${v}`));
       cp.h = a;
       cp.s = s;
       cp.v = b;
@@ -256,8 +256,8 @@ function openColorPicker(id) {
   const r = b.getBoundingClientRect();
   let left = r.left - cpEl.offsetWidth - 12;
   if (left < 8) left = Math.min(r.right + 12, window.innerWidth - cpEl.offsetWidth - 8);
-  cpEl.style.left = left + 'px';
-  cpEl.style.top = Math.max(8, Math.min(r.top - 40, window.innerHeight - cpEl.offsetHeight - 8)) + 'px';
+  cpEl.style.left = `${left}px`;
+  cpEl.style.top = `${Math.max(8, Math.min(r.top - 40, window.innerHeight - cpEl.offsetHeight - 8))}px`;
   cpRender();
 }
 
@@ -318,7 +318,7 @@ if (cpEyedropper) {
       try {
         const eyeDropper = new window.EyeDropper();
         const result = await eyeDropper.open();
-        if (result && result.sRGBHex) {
+        if (result?.sRGBHex) {
           applyEyedropperHex(result.sRGBHex);
         }
       } catch {}

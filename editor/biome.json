@@ -18,8 +18,12 @@
         "noUnusedVariables": "error",
         "noUnusedImports": "error"
       },
-      "suspicious": {},
-      "style": {}
+      "complexity": {
+        "noImportantStyles": "off"
+      },
+      "style": {
+        "noDescendingSpecificity": "off"
+      }
     }
   },
   "javascript": {

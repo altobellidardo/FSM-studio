@@ -69,7 +69,7 @@ export async function migrateLocalStorageToIDB() {
     const v2 = localStorage.getItem('moore_studio_drafts_v2');
     if (v2) {
       const parsed = JSON.parse(v2);
-      if (parsed && parsed.items) {
+      if (parsed?.items) {
         for (const id of Object.keys(parsed.items)) {
           await saveDraftToIDB(parsed.items[id]);
         }
@@ -170,13 +170,13 @@ export function loadDraftsFromIDB(renderUI = true) {
 function loadDraftsStoreFallback() {
   try {
     const d = JSON.parse(localStorage.getItem('moore_studio_drafts_v2'));
-    if (d && d.items) drafts = d;
+    if (d?.items) drafts = d;
   } catch {}
 }
 
 function setDraftDot(saved) {
   const dot = document.getElementById('draft-dot');
-  if (dot) dot.className = 'w-2 h-2 rounded-full ' + (saved ? 'bg-emerald-500' : 'bg-amber-400');
+  if (dot) dot.className = `w-2 h-2 rounded-full ${saved ? 'bg-emerald-500' : 'bg-amber-400'}`;
 }
 
 export async function persistDrafts() {

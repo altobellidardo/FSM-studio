@@ -175,7 +175,7 @@ describe('project import', () => {
   test('truncates user strings and strips control characters', () => {
     const result = parseProjectFile(
       exportFile({
-        states: [{ id: 'q0', name: 'x'.repeat(500) + '\u0007', output: '0', isInitial: true }],
+        states: [{ id: 'q0', name: `${'x'.repeat(500)}\u0007`, output: '0', isInitial: true }],
         transitions: []
       })
     );

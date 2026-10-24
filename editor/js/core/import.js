@@ -24,7 +24,7 @@ function uniqueId(base, used) {
   let id = base;
   let counter = 2;
   while (used.has(id)) {
-    const suffix = '_' + counter++;
+    const suffix = `_${counter++}`;
     id = base.slice(0, LIMITS.id - suffix.length) + suffix;
   }
   used.add(id);
@@ -71,7 +71,7 @@ function parseProjectFile(text) {
   } catch (error) {
     return {
       ok: false,
-      errors: ['El archivo no es JSON válido: ' + (error && error.message ? error.message : 'error de sintaxis')],
+      errors: [`El archivo no es JSON válido: ${error?.message ? error.message : 'error de sintaxis'}`],
       warnings,
       data: null,
       stats: null

@@ -282,7 +282,7 @@ function toggleLabelSymbol(symbol) {
   const input = $('inp-trans-label');
   if (input) input.value = transition.label;
 
-  if (typeof geometryCache !== 'undefined' && geometryCache.clear) geometryCache.clear();
+  if (geometryCache?.clear) geometryCache.clear();
   if (typeof scheduleRender === 'function') scheduleRender();
   pushHistoryStep('Editar condición desde Σ');
   renderTransitionAlphabetPalette();

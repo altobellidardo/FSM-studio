@@ -255,7 +255,7 @@ function minifyHtml(input) {
 }
 
 function buildMinified(js, options) {
-  const offline = !!(options && options.offline);
+  const offline = !!options?.offline;
 
   // Compile-only check: catches syntax errors without running browser code.
   new Function(js);

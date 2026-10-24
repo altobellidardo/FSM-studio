@@ -625,7 +625,7 @@ export function initInspectorListeners() {
       const tr = appState.transitions.find(t => t.id === appState.selectedTransId);
       if (tr) {
         tr.isPortal = e.target.checked;
-        if (typeof geometryCache !== 'undefined' && geometryCache.clear) geometryCache.clear();
+        if (geometryCache?.clear) geometryCache.clear();
         pushHistoryStep('Alternar conector portal');
         scheduleRender();
       }
@@ -694,7 +694,7 @@ export function initInspectorListeners() {
   if (btnRefreshMembers) {
     btnRefreshMembers.addEventListener('click', () => {
       const ann = appState.annotations.find(a => a.id === appState.selectedAnnId);
-      if (!ann || ann.type !== 'group-box') return;
+      if (ann?.type !== 'group-box') return;
       const proposedIds = appState.states.filter(s => isPointInsideBox(s.x, s.y, ann)).map(s => s.id);
       const { added, removed } = diffSelection(
         getGroupMemberStates(ann).map(s => s.id),
@@ -799,7 +799,7 @@ export function initInspectorListeners() {
       });
       batchTransPortal.indeterminate = false;
       batchTransPortal.title = '';
-      if (typeof geometryCache !== 'undefined' && geometryCache.clear) geometryCache.clear();
+      if (geometryCache?.clear) geometryCache.clear();
       pushHistoryStep(batchTransPortal.checked ? 'Conector portal en lote' : 'Flecha normal en lote');
       scheduleRender();
     });

@@ -64,7 +64,7 @@ export function isTabletDevice() {
   const isAndroidTablet = /Android/i.test(ua) && !/Mobile/i.test(ua);
   const isTabletUA = /Tablet|Silk|PlayBook/i.test(ua);
   const minDim = Math.min(window.screen?.width || window.innerWidth, window.screen?.height || window.innerHeight);
-  const isCoarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+  const isCoarse = window.matchMedia?.('(pointer: coarse)').matches;
   return isIPad || isAndroidTablet || isTabletUA || (hasTouch && isCoarse && minDim >= 600);
 }
 

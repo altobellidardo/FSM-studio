@@ -39,8 +39,8 @@ function stateLabel(state) {
 }
 
 function simulateMoore(project, word) {
-  const states = Array.isArray(project && project.states) ? project.states : [];
-  const transitions = Array.isArray(project && project.transitions) ? project.transitions : [];
+  const states = Array.isArray(project?.states) ? project.states : [];
+  const transitions = Array.isArray(project?.transitions) ? project.transitions : [];
   const declaredAlphabet =
     project && Array.isArray(project.alphabet) ? normalizeAlphabet(project.alphabet).symbols : [];
   const tokens = tokenizeWord(word, declaredAlphabet);
@@ -53,7 +53,7 @@ function simulateMoore(project, word) {
   states.forEach(state => {
     stateMap.set(String(state.id), state);
   });
-  const initialStates = states.filter(state => state && state.isInitial);
+  const initialStates = states.filter(state => state?.isInitial);
 
   if (initialStates.length === 0) {
     return failure('missing-initial', 'No hay estado inicial; marcá exactamente uno antes de simular.', tokens);

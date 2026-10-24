@@ -66,7 +66,7 @@ function relativeTime(timestamp) {
 
 function currentDraft() {
   try {
-    return drafts && drafts.items ? drafts.items[drafts.currentId] : null;
+    return drafts?.items ? drafts.items[drafts.currentId] : null;
   } catch {
     return null;
   }
@@ -93,7 +93,7 @@ function updateSaveStatus() {
     label.textContent = '';
     return;
   }
-  if (dot && dot.classList.contains('bg-amber-400')) {
+  if (dot?.classList.contains('bg-amber-400')) {
     label.textContent = 'Guardando…';
     label.title = 'Hay cambios pendientes de guardado automático';
     return;
@@ -314,8 +314,7 @@ function appendChipRow(container, label, values, chipClass) {
       row.appendChild(arrow);
     }
     const chip = document.createElement('span');
-    chip.className =
-      'inline-flex items-center rounded-lg border px-2 py-1 text-xs font-mono font-semibold ' + chipClass;
+    chip.className = `inline-flex items-center rounded-lg border px-2 py-1 text-xs font-mono font-semibold ${chipClass}`;
     chip.textContent = value === '' ? 'ε' : value;
     row.appendChild(chip);
   });
@@ -344,7 +343,7 @@ function renderSimulator(report) {
     body.appendChild(error);
   }
 
-  if (report.stateNames && report.stateNames.length) {
+  if (report.stateNames?.length) {
     appendChipRow(
       body,
       'Recorrido de estados',
@@ -359,7 +358,7 @@ function renderSimulator(report) {
     );
   }
 
-  if (report.ok && report.steps && report.steps.length) {
+  if (report.ok && report.steps?.length) {
     const wrap = document.createElement('div');
     wrap.className = 'overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800';
     const table = document.createElement('table');
@@ -395,7 +394,7 @@ function renderSimulator(report) {
 
   const highlight = $('sim-highlight');
   if (highlight) {
-    highlight.disabled = !(report.ok && report.stateIds && report.stateIds.length);
+    highlight.disabled = !(report.ok && report.stateIds?.length);
     highlight.textContent = highlightActive ? 'Quitar resaltado' : 'Resaltar recorrido';
   }
 }
@@ -420,7 +419,7 @@ function openSimulator() {
 }
 
 function applySimHighlight() {
-  if (!lastSimulation || !lastSimulation.ok) return false;
+  if (!lastSimulation?.ok) return false;
   appState.simHighlight = {
     stateIds: new Set(lastSimulation.stateIds),
     transIds: new Set(lastSimulation.transIds)
@@ -470,7 +469,7 @@ function renderMinimizer(report) {
   if (!body) return;
   body.innerHTML = '';
 
-  if (!report || !report.success) {
+  if (!report?.success) {
     if (btnApplyNew) btnApplyNew.disabled = true;
     if (btnApplyCurr) btnApplyCurr.disabled = true;
 
@@ -624,9 +623,9 @@ function renderMinimizer(report) {
 }
 
 function applyMinimizedAsNewDraft() {
-  if (!lastMinimization || !lastMinimization.success) return;
+  if (!lastMinimization?.success) return;
   const cur = currentDraft();
-  const curName = cur && cur.name ? cur.name : 'Diagrama';
+  const curName = cur?.name ? cur.name : 'Diagrama';
   const newName = `${curName} (Minimizado)`;
   const qm = lastMinimization.quotientMachine;
 
@@ -638,7 +637,7 @@ function applyMinimizedAsNewDraft() {
 }
 
 function applyMinimizedToCurrentCanvas() {
-  if (!lastMinimization || !lastMinimization.success) return;
+  if (!lastMinimization?.success) return;
   const qm = lastMinimization.quotientMachine;
 
   if (typeof beginHistoryTransaction === 'function') {
@@ -648,7 +647,7 @@ function applyMinimizedToCurrentCanvas() {
   appState.transitions = qm.transitions;
   appState.annotations = [];
   if (typeof rebuildStateMap === 'function') rebuildStateMap();
-  if (typeof geometryCache !== 'undefined' && geometryCache.clear) geometryCache.clear();
+  if (geometryCache?.clear) geometryCache.clear();
   if (typeof clearSelection === 'function') clearSelection();
   if (typeof commitHistoryTransaction === 'function') {
     commitHistoryTransaction('Minimizar autómata de Moore');
@@ -676,7 +675,7 @@ function importText(text, fileName) {
 
   if (!result.ok) {
     openImportReport(result, cleanName);
-    toast('Importación rechazada: ' + (result.errors && result.errors[0] ? result.errors[0] : 'archivo inválido'));
+    toast(`Importación rechazada: ${result.errors?.[0] ? result.errors[0] : 'archivo inválido'}`);
     return result;
   }
 
@@ -744,7 +743,7 @@ function bindImport() {
   const input = $('file-load-json');
   if (input) {
     input.addEventListener('change', async event => {
-      const file = event.target.files && event.target.files[0];
+      const file = event.target.files?.[0];
       await importFile(file);
       event.target.value = '';
     });

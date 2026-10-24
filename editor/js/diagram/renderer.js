@@ -431,7 +431,7 @@ function renderTransitions() {
     const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
     g.setAttribute('class', 'cursor-pointer');
     g.dataset.transId = t.id;
-    if (appState.simHighlight && appState.simHighlight.transIds && appState.simHighlight.transIds.has(t.id)) {
+    if (appState.simHighlight?.transIds?.has(t.id)) {
       g.classList.add('sim-path');
     }
 
@@ -540,7 +540,7 @@ function renderStates() {
     g.setAttribute('transform', `translate(${s.x}, ${s.y})`);
     g.setAttribute('class', 'cursor-pointer');
     g.dataset.stateId = s.id;
-    if (appState.simHighlight && appState.simHighlight.stateIds && appState.simHighlight.stateIds.has(s.id)) {
+    if (appState.simHighlight?.stateIds?.has(s.id)) {
       g.classList.add('sim-path');
     }
 

@@ -36,7 +36,7 @@ export function renderMinimap() {
     maxY = Math.max(maxY, a.y + bounds.h);
   });
 
-  if (!isFinite(minX)) {
+  if (!Number.isFinite(minX)) {
     minX = 0;
     maxX = 1000;
     minY = 0;

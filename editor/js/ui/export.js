@@ -78,7 +78,7 @@ export function calculateDiagramBounds() {
     maxY = Math.max(maxY, a.y + bounds.h);
   });
 
-  if (!isFinite(minX) || !isFinite(minY)) {
+  if (!Number.isFinite(minX) || !Number.isFinite(minY)) {
     minX = 0;
     minY = 0;
     maxX = 400;

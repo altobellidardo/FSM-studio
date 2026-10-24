@@ -135,7 +135,7 @@ export function isPointInsideBox(px, py, box) {
 }
 
 function isStateMemberOfGroup(stateId, group) {
-  if (!group || group.type !== 'group-box') return false;
+  if (group?.type !== 'group-box') return false;
   if (Array.isArray(group.memberIds) && group.memberIds.length > 0) {
     return group.memberIds.includes(stateId);
   }
@@ -144,7 +144,7 @@ function isStateMemberOfGroup(stateId, group) {
 }
 
 export function getGroupMemberStates(group) {
-  if (!group || group.type !== 'group-box') return [];
+  if (group?.type !== 'group-box') return [];
   if (Array.isArray(group.memberIds) && group.memberIds.length > 0) {
     return appState.states.filter(s => group.memberIds.includes(s.id));
   }

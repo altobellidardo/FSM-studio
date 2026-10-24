@@ -15,10 +15,10 @@ export const MAX_BITS = 32;
  */
 export function decimalToBinary(value, bits) {
   const decVal = parseInt(value, 10);
-  if (isNaN(decVal) || decVal < 0) return null;
+  if (Number.isNaN(decVal) || decVal < 0) return null;
 
   let width = parseInt(bits, 10);
-  if (isNaN(width) || width < MIN_BITS) width = MIN_BITS;
+  if (Number.isNaN(width) || width < MIN_BITS) width = MIN_BITS;
   if (width > MAX_BITS) width = MAX_BITS;
 
   let binary = (decVal >>> 0).toString(2);

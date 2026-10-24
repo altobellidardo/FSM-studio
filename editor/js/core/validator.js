@@ -5,9 +5,9 @@
 import { expandSymbols, labelOf, normalizeAlphabet, sortSymbols, symbolsInUse } from './symbols.js';
 
 function validateMoore(project) {
-  const states = Array.isArray(project && project.states) ? project.states : [];
-  const transitions = Array.isArray(project && project.transitions) ? project.transitions : [];
-  const annotations = Array.isArray(project && project.annotations) ? project.annotations : [];
+  const states = Array.isArray(project?.states) ? project.states : [];
+  const transitions = Array.isArray(project?.transitions) ? project.transitions : [];
+  const annotations = Array.isArray(project?.annotations) ? project.annotations : [];
 
   const errors = [];
   const warnings = [];
@@ -15,7 +15,7 @@ function validateMoore(project) {
   const stateNames = new Map();
 
   states.forEach((state, index) => {
-    const id = String(state && state.id);
+    const id = String(state?.id);
     if (stateMap.has(id)) {
       errors.push({
         severity: 'error',
@@ -51,7 +51,7 @@ function validateMoore(project) {
   let emptyLabels = 0;
 
   transitions.forEach((transition, index) => {
-    const id = String(transition && transition.id);
+    const id = String(transition?.id);
     if (transitionIds.has(id)) {
       errors.push({
         severity: 'error',
@@ -62,8 +62,8 @@ function validateMoore(project) {
     }
     transitionIds.add(id);
 
-    const from = String(transition && transition.from);
-    const to = String(transition && transition.to);
+    const from = String(transition?.from);
+    const to = String(transition?.to);
     if (!stateMap.has(from) || !stateMap.has(to)) {
       errors.push({
         severity: 'error',
@@ -108,7 +108,7 @@ function validateMoore(project) {
       message: `${outside.length} símbolo(s) usado(s) en flechas no pertenecen a Σ: ${shown}.`
     });
   }
-  const initialStates = states.filter(state => state && state.isInitial);
+  const initialStates = states.filter(state => state?.isInitial);
   if (initialStates.length === 0) {
     errors.push({
       severity: 'error',
@@ -166,7 +166,7 @@ function validateMoore(project) {
     const seen = new Map();
     list.forEach(edge => {
       edge.symbols.forEach(symbol => {
-        const key = symbol + '\u0000' + edge.to;
+        const key = `${symbol}\u0000${edge.to}`;
         const previous = seen.get(key);
         if (previous) {
           warnings.push({
@@ -209,7 +209,7 @@ function validateMoore(project) {
 
   let orphanMembers = 0;
   annotations.forEach(annotation => {
-    if (!annotation || annotation.type !== 'group-box' || !Array.isArray(annotation.memberIds)) return;
+    if (annotation?.type !== 'group-box' || !Array.isArray(annotation.memberIds)) return;
     annotation.memberIds.forEach(memberId => {
       if (!stateMap.has(String(memberId))) orphanMembers++;
     });
@@ -234,7 +234,7 @@ function validateMoore(project) {
       alphabetDeclared: declaredAlphabet.length > 0,
       initialStates: initialStates.length,
       reachable: reachable.size,
-      finals: states.filter(state => state && state.isFinal).length,
+      finals: states.filter(state => state?.isFinal).length,
       incompletePairs: incomplete
     }
   };

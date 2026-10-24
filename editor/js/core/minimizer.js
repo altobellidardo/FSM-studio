@@ -15,8 +15,8 @@ import { expandSymbols, labelOf, normalizeAlphabet, sortSymbols } from './symbol
  * @returns {Object} Result report including partitions trace and quotient machine.
  */
 function minimizeMoore(project) {
-  const states = Array.isArray(project && project.states) ? project.states : [];
-  const transitions = Array.isArray(project && project.transitions) ? project.transitions : [];
+  const states = Array.isArray(project?.states) ? project.states : [];
+  const transitions = Array.isArray(project?.transitions) ? project.transitions : [];
 
   if (states.length === 0) {
     return {
@@ -237,7 +237,7 @@ function minimizeMoore(project) {
   });
 
   // 5. Construct Quotient Moore Machine
-  const quotientStates = equivalentClasses.map((cls, idx) => {
+  const quotientStates = equivalentClasses.map((cls, _idx) => {
     const rep = stateMap.get(cls.representativeId);
     const members = cls.stateIds.map(id => stateMap.get(id));
 

@@ -198,11 +198,11 @@ function isRangeToken(part) {
  * Every symbol actually used by a transition label.
  */
 function symbolsInUse(project) {
-  const transitions = Array.isArray(project && project.transitions) ? project.transitions : [];
+  const transitions = Array.isArray(project?.transitions) ? project.transitions : [];
   const seen = new Set();
   const symbols = [];
   transitions.forEach(transition => {
-    expandSymbols(transition && transition.label).forEach(symbol => {
+    expandSymbols(transition?.label).forEach(symbol => {
       if (seen.has(symbol)) return;
       seen.add(symbol);
       symbols.push(symbol);

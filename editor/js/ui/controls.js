@@ -63,7 +63,7 @@ export function bindLiveNumeric(rangeId, numberId, min, max, getSelected, setVal
 
   const apply = raw => {
     let value = parseFloat(raw);
-    if (isNaN(value)) return;
+    if (Number.isNaN(value)) return;
     value = Math.min(max, Math.max(min, value));
     const selected = getSelected();
     if (!selected.length) return;
@@ -82,14 +82,14 @@ export function bindLiveNumeric(rangeId, numberId, min, max, getSelected, setVal
 
   number.addEventListener('input', event => {
     const value = parseFloat(event.target.value);
-    if (isNaN(value) || value < min || value > max) return;
+    if (Number.isNaN(value) || value < min || value > max) return;
     range.value = value;
     apply(value);
   });
 
   const commit = () => {
     let value = parseFloat(number.value);
-    if (isNaN(value)) return;
+    if (Number.isNaN(value)) return;
     value = Math.min(max, Math.max(min, value));
     range.value = value;
     number.value = value;

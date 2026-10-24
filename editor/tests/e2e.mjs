@@ -204,7 +204,7 @@ try {
     });
   }
 
-  const url = pathToFileURL(distPath).href + '?e2e=1';
+  const url = `${pathToFileURL(distPath).href}?e2e=1`;
   await cdp.send('Page.navigate', { url });
 
   const readyDeadline = Date.now() + 20000;
@@ -538,7 +538,7 @@ try {
   })()`);
   assert(xss.injected === false, 'user name was injected as HTML');
   assert(xss.executed === false, 'onerror payload executed');
-  assert(xss.value && xss.value.includes('<img'), 'search input did not preserve the raw value safely');
+  assert(xss.value?.includes('<img'), 'search input did not preserve the raw value safely');
   assert(xss.projectName === 'xss', 'imported project name was not sanitized');
   passed++;
   console.log('✓ HTML escaping of imported names');
@@ -801,7 +801,7 @@ try {
     };
   })()`);
   assert(afterJitter.x === dragState.x && afterJitter.y === dragState.y, 'a click with tiny jitter moved the state');
-  assert(afterJitter.selected, 'the click did not select the state: ' + JSON.stringify(afterJitter));
+  assert(afterJitter.selected, `the click did not select the state: ${JSON.stringify(afterJitter)}`);
   passed++;
   console.log('✓ click selects without moving');
 
@@ -1137,7 +1137,7 @@ try {
       isPortalInState
     };
   })()`);
-  assert(portalTest && portalTest.hasCheckbox, 'chk-trans-portal checkbox missing');
+  assert(portalTest?.hasCheckbox, 'chk-trans-portal checkbox missing');
   assert(portalTest.nowChecked && portalTest.isPortalInState, 'portal mode was not set on transition');
 
   passed++;
@@ -1297,7 +1297,7 @@ try {
   }
 } catch (error) {
   console.error('\nE2E failed:', error.message);
-  if (cdp && cdp.exceptions.length) {
+  if (cdp?.exceptions.length) {
     console.error('Page exceptions:');
     for (const exception of cdp.exceptions) console.error(' -', exception);
   }
