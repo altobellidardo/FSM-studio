@@ -26,14 +26,16 @@ if (btnTabletMode) {
 }
 
 window.addEventListener('DOMContentLoaded', async () => {
-  // Initialize module UI listeners and bindings
-  if (typeof initHistoryUI === 'function') initHistoryUI();
-  if (typeof initColorPickerButtons === 'function') initColorPickerButtons();
-  if (typeof initInspectorListeners === 'function') initInspectorListeners();
-  if (typeof initAlphabetUI === 'function') initAlphabetUI();
-  if (typeof initExportUI === 'function') initExportUI();
-  if (typeof initModalsUI === 'function') initModalsUI();
-  if (typeof initShortcutsUI === 'function') initShortcutsUI();
+  // Initialize module UI listeners and bindings. Every init function is
+  // declared by a module loaded before this file, so a missing one is a
+  // load-order bug: fail loudly instead of silently leaving the UI dead.
+  initHistoryUI();
+  initColorPickerButtons();
+  initInspectorListeners();
+  initAlphabetUI();
+  initExportUI();
+  initModalsUI();
+  initShortcutsUI();
 
   // Initial state setup
   appState.tabletMode = isTabletDevice();
