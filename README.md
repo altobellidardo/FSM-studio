@@ -2,7 +2,7 @@
 
 Diseñá, validá y simulá máquinas de Moore en un editor visual, directamente desde el navegador.
 
-**[Abrir MooreStudio](https://moore-studio.pages.dev/)** · [Guía técnica y de desarrollo](editor/README.md)
+**[Abrir MooreStudio](https://moore-studio.pages.dev/)** · [Guía técnica y de desarrollo](DEVELOPMENT.md)
 
 ## Qué podés hacer
 
@@ -23,16 +23,15 @@ La aplicación está desplegada en **[moore-studio.pages.dev](https://moore-stud
 Requiere [Bun](https://bun.sh/) 1.2 o superior.
 
 ```powershell
-cd editor
 bun install
 bun run dev
 ```
 
-Abrí la dirección local que muestra el servidor. El editor usa módulos ES; no abras `editor/index.html` directamente como `file://`.
+Abrí la dirección local que muestra el servidor. El editor usa módulos ES; no abras `index.html` directamente como `file://`.
 
 ## Desarrollar y verificar
 
-Desde `editor/`:
+Desde la raíz del repositorio:
 
 | Comando | Uso |
 |---|---|
@@ -43,22 +42,23 @@ Desde `editor/`:
 | `bun run lint` | Analiza errores y patrones sospechosos |
 | `bun run format` | Aplica el formato de Biome |
 
-El build genera en `editor/dist/` una versión legible, una minificada y otra offline. La versión offline incluye las dependencias vendorizadas y puede abrirse sin conexión; los artefactos generados no se versionan.
+El build genera en `dist/` una versión legible, una minificada y otra offline. La versión offline incluye las dependencias vendorizadas y puede abrirse sin conexión; los artefactos generados no se versionan.
 
 ## Estructura
 
 | Ruta | Contenido |
 |---|---|
-| `editor/js/core/` | Lógica de dominio: importación, validación, simulación, minimización y serialización |
-| `editor/js/state/` | Estado, almacenamiento y deshacer/rehacer |
-| `editor/js/diagram/` | Geometría, renderizado SVG, guías y minimapa |
-| `editor/js/interaction/` | Puntero, teclado y menú contextual |
-| `editor/js/ui/` | Inspector, modales, alfabeto, colores y exportación |
-| `editor/tests/` | Pruebas unitarias y de integración de navegador |
-| `editor/vendor/` | Dependencias locales usadas por el build offline |
-| `Editor_de_Diagramas_de_Moore_v3.4.html` | Versión anterior, conservada como referencia |
+| `index.html` y `css/` | Página de entrada y estilos |
+| `js/core/` | Lógica de dominio: importación, validación, simulación, minimización y serialización |
+| `js/state/` | Estado, almacenamiento y deshacer/rehacer |
+| `js/diagram/` | Geometría, renderizado SVG, guías y minimapa |
+| `js/interaction/` | Puntero, teclado y menú contextual |
+| `js/ui/` | Inspector, modales, alfabeto, colores y exportación |
+| `scripts/` | Servidor de desarrollo y builds de distribución |
+| `tests/` | Pruebas unitarias y de integración de navegador |
+| `vendor/` | Dependencias locales usadas por el build offline |
 
-La [guía técnica](editor/README.md) explica los comandos, el formato `.moore.json`, la arquitectura y el proceso de build con más detalle.
+La [guía técnica](DEVELOPMENT.md) explica el formato `.moore.json`, la arquitectura y el proceso de build con más detalle.
 
 ## Licencia
 

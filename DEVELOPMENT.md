@@ -87,4 +87,4 @@ a-c, x    → a, b, c, x
 
 Solo se expanden rangos numéricos o de letras de una misma mayúscula/minúscula. Los rangos inválidos se conservan como símbolos literales. La expansión se limita a 512 símbolos y Σ a 64; las etiquetas mantienen su forma compacta en el lienzo.
 
-Para conocer las funciones disponibles, abrir la aplicación o ver la estructura del repositorio, consultá el [README principal](../README.md).
+Para conocer las funciones disponibles o abrir la aplicación, consultá el [README principal](README.md).

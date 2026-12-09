@@ -1,5 +1,5 @@
 /*
- * Minimal development server for editor/ (no dependencies).
+ * Minimal development server for the project root (no dependencies).
  * Usage: bun run dev
  */
 import { join, normalize, sep } from 'node:path';

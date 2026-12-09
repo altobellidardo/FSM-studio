@@ -1,5 +1,5 @@
 /*
- * Build three single-file versions from editor/ sources:
+ * Build three single-file versions from project sources:
  * - MooreStudio.html          readable, inlined CSS/JS (debug/friendly)
  * - MooreStudio.min.html      minified production build
  * - MooreStudio.offline.html  minified + vendored Tailwind/Lucide/jsPDF
