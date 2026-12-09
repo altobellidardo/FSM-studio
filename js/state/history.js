@@ -1,5 +1,5 @@
 /*
- * MooreStudio - Atomic Transactions & History Engine
+ * FSM-studio - Atomic Transactions & History Engine
  */
 import { escapeHtml } from '../core/sanitize.js';
 import { renderAll } from '../diagram/renderer.js';

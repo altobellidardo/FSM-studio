@@ -1,5 +1,5 @@
 /*
- * MooreStudio - Custom Context Menu (Right-Click & Long-Press Actions)
+ * FSM-studio - Custom Context Menu (Right-Click & Long-Press Actions)
  */
 import { escapeHtml } from '../core/sanitize.js';
 import { snapValue, svg } from '../diagram/geometry.js';

@@ -3,7 +3,7 @@
  * Keeping this in the core makes the export contract testable without a browser.
  */
 
-import { APP_VERSION, FORMAT, SCHEMA_VERSION } from './schema.js';
+import { APP_ID, APP_VERSION, FORMAT, SCHEMA_VERSION } from './schema.js';
 
 function list(value) {
   return Array.isArray(value) ? value : [];
@@ -16,7 +16,7 @@ function serializeProject(project, options) {
   const timestamp = now.toISOString();
 
   return {
-    app: 'MooreStudio',
+    app: APP_ID,
     format: FORMAT,
     schemaVersion: SCHEMA_VERSION,
     version: APP_VERSION,

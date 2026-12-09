@@ -1,5 +1,5 @@
 /*
- * MooreStudio - Application State Model & Swatches
+ * FSM-studio - Application State Model & Swatches
  */
 import * as core from '../core/index.js';
 
@@ -27,7 +27,7 @@ export const STROKE_AND_ARROW_SWATCHES = [
   '#16A34A',
   '#0D9488'
 ];
-const FAV_COLORS_KEY = 'moore_studio_fav_colors';
+const FAV_COLORS_KEY = 'fsm_studio_fav_colors';
 
 export function getFavoriteColors() {
   try {

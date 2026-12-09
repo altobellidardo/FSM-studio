@@ -1,7 +1,7 @@
 import { test, expect, describe } from 'bun:test';
 import { LIMITS, escapeHtml, cleanText, cleanId, cleanColor, clamp } from '../js/core/sanitize.js';
 import { parseProjectFile } from '../js/core/import.js';
-import { APP_VERSION, SCHEMA_VERSION } from '../js/core/schema.js';
+import { APP_ID, APP_VERSION, FORMAT, SCHEMA_VERSION } from '../js/core/schema.js';
 import { serializeProject, serializeProjectText } from '../js/core/serialize.js';
 import { validateMoore } from '../js/core/validator.js';
 import { simulateMoore, tokenizeWord } from '../js/core/simulator.js';
@@ -37,8 +37,8 @@ function project(overrides = {}) {
 
 function exportFile(overrides = {}) {
   return JSON.stringify({
-    app: 'MooreStudio',
-    format: 'moorestudio-project',
+    app: APP_ID,
+    format: FORMAT,
     schemaVersion: SCHEMA_VERSION,
     version: APP_VERSION,
     ...project(),
@@ -105,11 +105,19 @@ describe('project import', () => {
     expect(result.data.transitions[0].from).toBe('q0');
   });
 
+  test('imports projects exported by the previous product name', () => {
+    const result = parseProjectFile(exportFile({ app: 'MooreStudio', format: 'moorestudio-project' }));
+
+    expect(result.ok).toBe(true);
+    expect(result.warnings.join(' ')).not.toContain('declara la aplicación');
+    expect(result.warnings.join(' ')).not.toContain('formato desconocido');
+  });
+
   test('serializes the schema version and round-trips through import', () => {
     const now = new Date('2026-01-02T03:04:05.000Z');
     const exported = serializeProject(project(), { now });
-    expect(exported.app).toBe('MooreStudio');
-    expect(exported.format).toBe('moorestudio-project');
+    expect(exported.app).toBe(APP_ID);
+    expect(exported.format).toBe(FORMAT);
     expect(exported.schemaVersion).toBe(SCHEMA_VERSION);
     expect(exported.version).toBe(APP_VERSION);
     expect(exported.exportedAt).toBe(now.toISOString());

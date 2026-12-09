@@ -1,6 +1,6 @@
-# Guía técnica de MooreStudio
+# Guía técnica de FSM-studio
 
-MooreStudio es el editor modular de FSM Studio para diseñar máquinas de Moore en el navegador. La aplicación publicada está en [moore-studio.pages.dev](https://moore-studio.pages.dev/).
+FSM-studio es el editor modular para diseñar máquinas de Moore en el navegador. La aplicación publicada está en [FSM-studio](https://moore-studio.pages.dev/).
 
 ## Desarrollo local
 
@@ -30,8 +30,8 @@ Para probar otra salida E2E:
 
 ```powershell
 bun run build
-bun run test:e2e -- MooreStudio.html
-bun run test:e2e -- MooreStudio.offline.html
+bun run test:e2e -- FSM-studio.html
+bun run test:e2e -- FSM-studio.offline.html
 ```
 
 Las pruebas E2E requieren Microsoft Edge instalado. El ejecutable se busca en las rutas de instalación habituales de Windows; la lista puede ajustarse en `tests/e2e.mjs`.
@@ -58,11 +58,11 @@ Las pruebas E2E requieren Microsoft Edge instalado. El ejecutable se busca en la
 
 `bun run build` genera archivos en `dist/`:
 
-- `MooreStudio.html`: build legible, útil para depuración.
-- `MooreStudio.min.html`: build minificado, con dependencias principales cargadas desde CDN.
-- `MooreStudio.offline.html`: build autocontenido, con dependencias locales incluidas; puede abrirse desde `file://`.
+- `FSM-studio.html`: build legible, útil para depuración.
+- `FSM-studio.min.html`: build minificado, con dependencias principales cargadas desde CDN.
+- `FSM-studio.offline.html`: build autocontenido, con dependencias locales incluidas; puede abrirse desde `file://`.
 
-`dist/` es contenido generado y está excluido de Git. La aplicación desplegada en Cloudflare Pages se puede abrir en [moore-studio.pages.dev](https://moore-studio.pages.dev/).
+`dist/` es contenido generado y está excluido de Git. La aplicación desplegada en Cloudflare Pages se puede abrir desde [FSM-studio](https://moore-studio.pages.dev/).
 
 ## Archivos de proyecto
 

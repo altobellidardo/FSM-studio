@@ -1,5 +1,5 @@
 /*
- * MooreStudio - Modal Dialogs, Presentation Mode, Search & Table Tools
+ * FSM-studio - Modal Dialogs, Presentation Mode, Search & Table Tools
  */
 import * as core from '../core/index.js';
 import { escapeHtml } from '../core/sanitize.js';
@@ -939,7 +939,7 @@ export function closeTableModal() {
 
 /**
  * Σ handling for tables: the declared alphabet wins, legacy projects derive it
- * from the labels. Both paths come from the shared MooreCore parser.
+ * from the labels. Both paths come from the shared FsmStudioCore parser.
  */
 function alphabetSymbols() {
   const api = core;

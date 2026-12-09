@@ -1,8 +1,8 @@
 /*
  * Build three single-file versions from project sources:
- * - MooreStudio.html          readable, inlined CSS/JS (debug/friendly)
- * - MooreStudio.min.html      minified production build
- * - MooreStudio.offline.html  minified + vendored Tailwind/Lucide/jsPDF
+ * - FSM-studio.html          readable, inlined CSS/JS (debug/friendly)
+ * - FSM-studio.min.html      minified production build
+ * - FSM-studio.offline.html  minified + vendored Tailwind/Lucide/jsPDF
  * External CDN libraries stay external in the first two by design.
  *
  * The JS comes from one esbuild-compatible graph: js/main.js plus whatever it
@@ -16,9 +16,9 @@ const root = join(import.meta.dir, '..');
 const indexPath = join(root, 'index.html');
 const entry = 'js/main.js';
 const outputDir = join(root, 'dist');
-const outputFullPath = join(outputDir, 'MooreStudio.html');
-const outputMinPath = join(outputDir, 'MooreStudio.min.html');
-const outputOfflinePath = join(outputDir, 'MooreStudio.offline.html');
+const outputFullPath = join(outputDir, 'FSM-studio.html');
+const outputMinPath = join(outputDir, 'FSM-studio.min.html');
+const outputOfflinePath = join(outputDir, 'FSM-studio.offline.html');
 
 const html = readFileSync(indexPath, 'utf8');
 const css = readFileSync(join(root, 'css', 'styles.css'), 'utf8');

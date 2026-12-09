@@ -1,5 +1,5 @@
 /*
- * MooreStudio - Diagram Geometry, Coordinates & Visual Transforms
+ * FSM-studio - Diagram Geometry, Coordinates & Visual Transforms
  */
 import { appState, stateMap } from '../state/model.js';
 

@@ -1,5 +1,5 @@
 /*
- * MooreStudio - Custom Color Picker (HSV Pad, Hue Bar, Favorites & Eyedropper)
+ * FSM-studio - Custom Color Picker (HSV Pad, Hue Bar, Favorites & Eyedropper)
  */
 import { HEX_RE, hexToRgb, rgbToHex } from '../diagram/geometry.js';
 import { scheduleRender } from '../diagram/renderer.js';
@@ -68,7 +68,7 @@ export function cpBind(id, onInput, historyName) {
 
 function getRecents() {
   try {
-    return JSON.parse(localStorage.getItem('moore_studio_recent_colors')) || [];
+    return JSON.parse(localStorage.getItem('fsm_studio_recent_colors')) || [];
   } catch {
     return [];
   }
@@ -269,7 +269,7 @@ export function closeColorPicker() {
     const hex = hsvToHex(cp.h, cp.s, cp.v);
     try {
       localStorage.setItem(
-        'moore_studio_recent_colors',
+        'fsm_studio_recent_colors',
         JSON.stringify([hex, ...getRecents().filter(c => c !== hex)].slice(0, 8))
       );
     } catch {}

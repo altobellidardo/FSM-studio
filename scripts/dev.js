@@ -43,5 +43,5 @@ const server = Bun.serve({
   }
 });
 
-console.log(`MooreStudio dev server: http://localhost:${server.port}`);
+console.log(`FSM-studio dev server: http://localhost:${server.port}`);
 console.log('Press Ctrl+C to stop.');

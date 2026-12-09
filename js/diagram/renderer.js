@@ -1,5 +1,5 @@
 /*
- * MooreStudio - RAF-Based Incremental SVG Rendering Engine
+ * FSM-studio - RAF-Based Incremental SVG Rendering Engine
  */
 import { appState, stateMap } from '../state/model.js';
 import { syncInspectorUI } from '../ui/inspector.js';

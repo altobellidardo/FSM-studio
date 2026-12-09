@@ -4,7 +4,11 @@
   <meta charset="UTF-8" />
   <script>
     try {
-      var saved = localStorage.getItem('moore_studio_theme');
+      var saved = localStorage.getItem('fsm_studio_theme');
+      if (saved === null) {
+        saved = localStorage.getItem('moore_studio_theme');
+        if (saved !== null) localStorage.setItem('fsm_studio_theme', saved);
+      }
       var wantsDark = saved ? saved === 'dark' : (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
       if (wantsDark) document.documentElement.classList.add('dark');
     } catch(e) {}
@@ -13,10 +17,10 @@
   <meta name="color-scheme" content="light dark" />
   <meta name="description" content="Diseñá, validá y simulá máquinas de Moore en un editor visual." />
   <meta property="og:type" content="website" />
-  <meta property="og:title" content="MooreStudio — Editor de máquinas de Moore" />
+  <meta property="og:title" content="FSM-studio — Editor de máquinas de Moore" />
   <meta property="og:description" content="Diseñá diagramas, validá transiciones y simulá palabras desde el navegador." />
   <meta property="og:url" content="https://moore-studio.pages.dev/" />
-  <title>MooreStudio v4.0 — Editor de Máquinas de Estados de Moore</title>
+  <title>FSM-studio v4.0 — Editor de Máquinas de Estados de Moore</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script>

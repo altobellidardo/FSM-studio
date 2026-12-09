@@ -1,8 +1,8 @@
-# FSM Studio
+# FSM-studio
 
 Diseñá, validá y simulá máquinas de Moore en un editor visual, directamente desde el navegador.
 
-**[Abrir MooreStudio](https://moore-studio.pages.dev/)** · [Guía técnica y de desarrollo](DEVELOPMENT.md)
+**[Abrir FSM-studio](https://moore-studio.pages.dev/)** · [Guía técnica y de desarrollo](DEVELOPMENT.md)
 
 ## Qué podés hacer
 
@@ -16,7 +16,7 @@ Diseñá, validá y simulá máquinas de Moore en un editor visual, directamente
 
 ## Probar en línea
 
-La aplicación está desplegada en **[moore-studio.pages.dev](https://moore-studio.pages.dev/)**. No necesitás instalar nada para usarla.
+La aplicación está desplegada en **[FSM-studio](https://moore-studio.pages.dev/)**. No necesitás instalar nada para usarla.
 
 ## Ejecutar localmente
 

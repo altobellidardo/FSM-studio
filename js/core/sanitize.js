@@ -1,5 +1,5 @@
 /*
- * MooreStudio core sanitizers.
+ * FSM-studio core sanitizers.
  * Pure, dependency-free helpers shared by the browser app, import pipeline and tests.
  */
 

@@ -1,5 +1,5 @@
 /*
- * MooreStudio - Minimap Rendering, Pan Navigation & Live Resizing
+ * FSM-studio - Minimap Rendering, Pan Navigation & Live Resizing
  */
 import { appState } from '../state/model.js';
 import { showToast } from '../ui/dom.js';

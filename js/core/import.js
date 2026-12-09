@@ -1,11 +1,11 @@
 /*
- * MooreStudio project import pipeline.
+ * FSM-studio project import pipeline.
  * Parses an exported .moore.json, repairs identifiers, drops dangling references
  * and clamps every field to the ranges used by the editor.
  */
 
 import { LIMITS, clamp, cleanBoolean, cleanColor, cleanId, cleanText, isPlainObject } from './sanitize.js';
-import { SCHEMA_VERSION } from './schema.js';
+import { APP_ID, FORMAT, LEGACY_APP_IDS, LEGACY_FORMATS, SCHEMA_VERSION } from './schema.js';
 import { normalizeAlphabet, sortSymbols, symbolsInUse } from './symbols.js';
 
 const CURRENT_SCHEMA_VERSION = Number.isInteger(SCHEMA_VERSION) ? SCHEMA_VERSION : 1;
@@ -88,8 +88,14 @@ function parseProjectFile(text) {
     };
   }
 
-  if (raw.app && raw.app !== 'MooreStudio') {
+  if (raw.app && raw.app !== APP_ID && !LEGACY_APP_IDS.includes(raw.app)) {
     pushWarning(warnings, `El archivo declara la aplicación "${cleanText(raw.app, 80)}"; se intentará importar igual.`);
+  }
+  if (raw.format && raw.format !== FORMAT && !LEGACY_FORMATS.includes(raw.format)) {
+    pushWarning(
+      warnings,
+      `El archivo declara un formato desconocido ("${cleanText(raw.format, 80)}"); se intentará importar igual.`
+    );
   }
   if (raw.version && String(raw.version) !== '4.0') {
     pushWarning(warnings, `Proyecto generado con la versión ${cleanText(raw.version, 20)}; se aplicará normalización.`);
@@ -105,7 +111,7 @@ function parseProjectFile(text) {
         ok: false,
         errors: [
           `El archivo usa schemaVersion ${candidate}, pero este editor solo soporta hasta ` +
-            `schemaVersion ${CURRENT_SCHEMA_VERSION}. Actualizá MooreStudio para abrirlo.`
+            `schemaVersion ${CURRENT_SCHEMA_VERSION}. Actualizá FSM-studio para abrirlo.`
         ],
         warnings,
         data: null,

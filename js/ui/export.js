@@ -1,5 +1,5 @@
 /*
- * MooreStudio - Diagram Export Engine (PNG, SVG, PDF) & Preview Modal
+ * FSM-studio - Diagram Export Engine (PNG, SVG, PDF) & Preview Modal
  */
 import * as core from '../core/index.js';
 import {

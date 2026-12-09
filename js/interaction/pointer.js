@@ -1,5 +1,5 @@
 /*
- * MooreStudio - Multi-Touch, Mouse & Pointer Interaction Engine (Atomic & RAF)
+ * FSM-studio - Multi-Touch, Mouse & Pointer Interaction Engine (Atomic & RAF)
  */
 import {
   computeTransitionGeometry,

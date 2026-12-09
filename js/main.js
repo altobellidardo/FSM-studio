@@ -10,4 +10,4 @@ import './features.js';
 
 // Kept for the e2e suite and for external tooling that inspects a running page.
 // The app itself imports the core modules directly.
-window.MooreCore = { ...core };
+window.FsmStudioCore = { ...core };

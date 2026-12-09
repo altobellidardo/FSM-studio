@@ -21,7 +21,7 @@ if (!edgePath) {
   process.exit(1);
 }
 
-const distName = process.env.MOORE_DIST || process.argv[2] || 'MooreStudio.min.html';
+const distName = process.env.FSM_STUDIO_DIST || process.argv[2] || 'FSM-studio.min.html';
 const distPath = join(import.meta.dir, '..', 'dist', distName);
 if (!existsSync(distPath)) {
   console.error(`dist/${distName} is missing. Run: bun run build`);
@@ -29,7 +29,7 @@ if (!existsSync(distPath)) {
 }
 
 const DEBUG_PORT = 9333 + Math.floor(Math.random() * 200);
-const userDataDir = await mkdtemp(join(tmpdir(), 'moore-e2e-'));
+const userDataDir = await mkdtemp(join(tmpdir(), 'fsm-studio-e2e-'));
 const edge = spawn(
   edgePath,
   [
@@ -129,7 +129,7 @@ function assert(condition, message) {
 
 function projectJson(overrides = {}) {
   return JSON.stringify({
-    app: 'MooreStudio',
+    app: 'FSM-studio',
     schemaVersion: 1,
     version: '4.0',
     states: [
@@ -211,15 +211,15 @@ try {
   let ready = false;
   while (Date.now() < readyDeadline) {
     try {
-      ready = await cdp.evaluate('window.__mooreReady === true');
+      ready = await cdp.evaluate('window.__fsmStudioReady === true');
       if (ready) break;
     } catch {
       /* page still loading */
     }
     await sleep(200);
   }
-  assert(ready, 'MooreStudio did not finish booting');
-  const hasTestHook = await cdp.evaluate('typeof window.__MooreTest === "object"');
+  assert(ready, 'FSM-studio did not finish booting');
+  const hasTestHook = await cdp.evaluate('typeof window.__FsmStudioTest === "object"');
   assert(hasTestHook, 'E2E test hook was not created');
   passed++;
   console.log('✓ boot');
@@ -227,13 +227,13 @@ try {
   const title = await cdp.evaluate('document.title');
   assert(title.includes('v4.0'), `unexpected title: ${title}`);
   const apiShape = await cdp.evaluate(`({
-    features: typeof window.MooreFeatures,
-    core: typeof window.MooreCore,
-    parse: typeof window.MooreCore?.parseProjectFile,
-    validate: typeof window.MooreCore?.validateMoore,
-    simulate: typeof window.MooreCore?.simulateMoore
+    features: typeof window.FsmStudioFeatures,
+    core: typeof window.FsmStudioCore,
+    parse: typeof window.FsmStudioCore?.parseProjectFile,
+    validate: typeof window.FsmStudioCore?.validateMoore,
+    simulate: typeof window.FsmStudioCore?.simulateMoore
   })`);
-  assert(apiShape.features === 'object', 'MooreFeatures API missing');
+  assert(apiShape.features === 'object', 'FsmStudioFeatures API missing');
   assert(
     apiShape.parse === 'function' && apiShape.validate === 'function' && apiShape.simulate === 'function',
     'core API missing'
@@ -241,8 +241,75 @@ try {
   passed++;
   console.log('✓ public API');
 
+  const migration = await cdp.evaluate(`(async () => {
+    localStorage.setItem('moore_studio_theme', 'light');
+    localStorage.setItem('moore_studio_fav_colors', '["#123456"]');
+    localStorage.setItem('moore_studio_recent_colors', '["#abcdef"]');
+    localStorage.setItem('moore_studio_drafts_v2', '{"currentId":null,"items":{}}');
+    window.__FsmStudioTest.migrateLegacyLocalStorage();
+
+    const legacyDatabase = await new Promise((resolve, reject) => {
+      const request = indexedDB.open('MooreStudioDB', 1);
+      request.onupgradeneeded = () => request.result.createObjectStore('drafts', { keyPath: 'id' });
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const write = legacyDatabase.transaction('drafts', 'readwrite');
+    write.objectStore('drafts').put({
+      id: 'legacy-migration-check',
+      name: 'Previous project',
+      updated: 1
+    });
+    await new Promise((resolve, reject) => {
+      write.oncomplete = resolve;
+      write.onerror = () => reject(write.error);
+    });
+    legacyDatabase.close();
+
+    await window.__FsmStudioTest.migrateLegacyDatabase();
+    const currentDatabase = await new Promise((resolve, reject) => {
+      const request = indexedDB.open('FSM-studioDB');
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const read = currentDatabase.transaction('drafts', 'readwrite');
+    const store = read.objectStore('drafts');
+    const migratedDraft = await new Promise((resolve, reject) => {
+      const request = store.get('legacy-migration-check');
+      request.onsuccess = () => {
+        store.delete('legacy-migration-check');
+        resolve(request.result);
+      };
+      request.onerror = () => reject(request.error);
+    });
+    await new Promise((resolve, reject) => {
+      read.oncomplete = resolve;
+      read.onerror = () => reject(read.error);
+    });
+    currentDatabase.close();
+
+    return {
+      theme: localStorage.getItem('fsm_studio_theme'),
+      legacyTheme: localStorage.getItem('moore_studio_theme'),
+      favorites: localStorage.getItem('fsm_studio_fav_colors'),
+      recentColors: localStorage.getItem('fsm_studio_recent_colors'),
+      fallbackDrafts: localStorage.getItem('fsm_studio_drafts_v2'),
+      migratedDraft: migratedDraft?.id
+    };
+  })()`);
+  assert(migration.theme === 'light' && migration.legacyTheme === null, 'legacy preferences were not migrated');
+  assert(
+    migration.favorites === '["#123456"]' &&
+      migration.recentColors === '["#abcdef"]' &&
+      migration.fallbackDrafts === '{"currentId":null,"items":{}}',
+    'legacy local storage data was not fully migrated'
+  );
+  assert(migration.migratedDraft === 'legacy-migration-check', 'legacy database project was not migrated');
+  passed++;
+  console.log('✓ legacy data migration');
+
   const importResult = await cdp.evaluate(`(() => {
-    const result = window.MooreFeatures.importText(${JSON.stringify(projectJson())}, 'e2e.moore.json');
+    const result = window.FsmStudioFeatures.importText(${JSON.stringify(projectJson())}, 'e2e.moore.json');
     return {
       ok: result.ok,
       warnings: result.warnings.length,
@@ -266,12 +333,12 @@ try {
     !(await cdp.evaluate(`document.getElementById('validator-modal').classList.contains('hidden')`)),
     'import report did not open'
   );
-  await cdp.evaluate('window.MooreFeatures.closeValidator()');
+  await cdp.evaluate('window.FsmStudioFeatures.closeValidator()');
   passed++;
   console.log('✓ JSON import + sanitization');
 
   const validation = await cdp.evaluate(`(() => {
-    const report = window.MooreFeatures.openValidator();
+    const report = window.FsmStudioFeatures.openValidator();
     return {
       ok: report.ok,
       errors: report.errors.length,
@@ -286,7 +353,7 @@ try {
   assert(validation.hasUnreachable, 'validator missed the unreachable state');
   assert(validation.modalOpen, 'validator modal did not open');
   assert(validation.text.includes('Advertencias'), 'validator did not render warnings');
-  await cdp.evaluate('window.MooreFeatures.closeValidator()');
+  await cdp.evaluate('window.FsmStudioFeatures.closeValidator()');
   passed++;
   console.log('✓ structural validator');
 
@@ -294,14 +361,14 @@ try {
     const input = document.getElementById('sim-word');
     input.value = '101';
     document.getElementById('sim-run').click();
-    const report = window.MooreFeatures.getLastSimulation();
+    const report = window.FsmStudioFeatures.getLastSimulation();
     document.getElementById('sim-highlight').click();
     return {
       ok: report.ok,
       outputs: report.outputs,
       states: report.stateIds,
       highlighted: document.querySelectorAll('.sim-path').length,
-      highlightActive: !!window.MooreFeatures.getAppState().simHighlight
+      highlightActive: !!window.FsmStudioFeatures.getAppState().simHighlight
     };
   })()`);
   assert(simulation.ok, 'simulation failed');
@@ -312,18 +379,18 @@ try {
   assert(JSON.stringify(simulation.states) === JSON.stringify(['q0', 'q1', 'q0', 'q1']), 'unexpected state path');
   assert(simulation.highlightActive, 'simulator highlight was not registered');
   assert(simulation.highlighted > 0, 'simulator highlight did not reach the SVG');
-  await cdp.evaluate('window.MooreFeatures.clearSimHighlight(); window.MooreFeatures.closeSimulator();');
+  await cdp.evaluate('window.FsmStudioFeatures.clearSimHighlight(); window.FsmStudioFeatures.closeSimulator();');
   passed++;
   console.log('✓ simulator + path highlight');
 
   const missingTransition = await cdp.evaluate(`(() => {
-    const app = window.MooreFeatures.getAppState();
-    const outside = window.MooreCore.simulateMoore(app, '2');
+    const app = window.FsmStudioFeatures.getAppState();
+    const outside = window.FsmStudioCore.simulateMoore(app, '2');
     const before = { alphabet: app.alphabet.slice(), code: outside.code, at: outside.at, token: outside.token };
 
     // A symbol declared in Σ but without any arrow must still report a missing transition.
     app.alphabet = app.alphabet.concat('2');
-    const inside = window.MooreCore.simulateMoore(app, '2');
+    const inside = window.FsmStudioCore.simulateMoore(app, '2');
     app.alphabet = before.alphabet;
     return { before, ok: inside.ok, code: inside.code, at: inside.at, token: inside.token };
   })()`);
@@ -344,7 +411,7 @@ try {
   console.log('✓ simulator error reporting');
 
   const mixed = await cdp.evaluate(`(() => {
-    const T = window.__MooreTest;
+    const T = window.__FsmStudioTest;
     T.toggleState('q0');
     T.toggleState('q1');
     T.syncInspectorUI();
@@ -354,7 +421,7 @@ try {
     input.dispatchEvent(new Event('input', { bubbles: true }));
     return {
       before,
-      outputs: window.MooreFeatures.getAppState().states.map(state => state.output),
+      outputs: window.FsmStudioFeatures.getAppState().states.map(state => state.output),
       marker: input.dataset.mixed
     };
   })()`);
@@ -369,7 +436,7 @@ try {
   console.log('✓ mixed values + live batch output');
 
   const annotationBatch = await cdp.evaluate(`(() => {
-    const T = window.__MooreTest;
+    const T = window.__FsmStudioTest;
     T.selectAnnotation('sticky1');
     T.toggleAnnotation('sticky2');
     T.syncInspectorUI();
@@ -379,7 +446,7 @@ try {
     const number = document.getElementById('batch-ann-size-num');
     number.value = '20';
     number.dispatchEvent(new Event('input', { bubbles: true }));
-    const annotations = window.MooreFeatures.getAppState().annotations.filter(a => a.id === 'sticky1' || a.id === 'sticky2');
+    const annotations = window.FsmStudioFeatures.getAppState().annotations.filter(a => a.id === 'sticky1' || a.id === 'sticky2');
     return { visible, fills: annotations.map(a => a.fill), sizes: annotations.map(a => a.fontSize) };
   })()`);
   assert(annotationBatch.visible, 'annotation batch section is hidden');
@@ -395,7 +462,7 @@ try {
   console.log('✓ annotation batch editing');
 
   const groupInspector = await cdp.evaluate(`(() => {
-    const T = window.__MooreTest;
+    const T = window.__FsmStudioTest;
     T.selectAnnotation('g1');
     T.syncInspectorUI();
     const fillBox = document.getElementById('ann-field-fill-box');
@@ -417,7 +484,7 @@ try {
   console.log('✓ group box inspector hides fill color');
 
   const membership = await cdp.evaluate(`(() => {
-    const T = window.__MooreTest;
+    const T = window.__FsmStudioTest;
     T.selectAnnotation('g1');
     T.syncInspectorUI();
     document.getElementById('btn-refresh-group-members').click();
@@ -425,7 +492,7 @@ try {
     const previewOpen = !modal.classList.contains('hidden');
     const previewText = document.getElementById('confirm-msg').textContent;
     document.getElementById('confirm-ok').click();
-    const group = window.MooreFeatures.getAppState().annotations.find(a => a.id === 'g1');
+    const group = window.FsmStudioFeatures.getAppState().annotations.find(a => a.id === 'g1');
     return { previewOpen, previewText, members: group.memberIds };
   })()`);
   assert(membership.previewOpen, 'membership preview did not open');
@@ -434,7 +501,7 @@ try {
   passed++;
   console.log('✓ subdiagram membership preview');
 
-  const saved = await cdp.evaluate('window.MooreFeatures.saveNow()');
+  const saved = await cdp.evaluate('window.FsmStudioFeatures.saveNow()');
   assert(saved === true, 'Ctrl+S save routine failed');
   const saveStatus = await cdp.evaluate(`document.getElementById('save-status').textContent`);
   assert(saveStatus.startsWith('Guardado'), `save status not updated: ${saveStatus}`);
@@ -470,10 +537,10 @@ try {
   console.log('✓ drag & drop overlay');
 
   const invalidImport = await cdp.evaluate(`(() => {
-    const result = window.MooreFeatures.importText('{ broken json', 'broken.moore.json');
+    const result = window.FsmStudioFeatures.importText('{ broken json', 'broken.moore.json');
     const modalOpen = !document.getElementById('validator-modal').classList.contains('hidden');
     const title = document.getElementById('validator-title').textContent;
-    window.MooreFeatures.closeValidator();
+    window.FsmStudioFeatures.closeValidator();
     return { ok: result.ok, modalOpen, title };
   })()`);
   assert(invalidImport.ok === false, 'invalid JSON was accepted');
@@ -484,7 +551,7 @@ try {
   const dropped = await cdp.evaluate(`(async () => {
     const file = new File([${JSON.stringify(
       JSON.stringify({
-        app: 'MooreStudio',
+        app: 'FSM-studio',
         schemaVersion: 1,
         version: '4.0',
         states: [{ id: 's0', name: 's0', output: '0', isInitial: true }],
@@ -494,8 +561,8 @@ try {
         alphabet: ['0']
       })
     )}], 'drop.moore.json', { type: 'application/json' });
-    const result = await window.MooreFeatures.handleFiles([file]);
-    window.MooreFeatures.closeValidator();
+    const result = await window.FsmStudioFeatures.handleFiles([file]);
+    window.FsmStudioFeatures.closeValidator();
     return { ok: result.ok, name: document.getElementById('draft-name').textContent };
   })()`);
   assert(dropped.ok, 'drop handler rejected a valid file');
@@ -506,7 +573,7 @@ try {
   const xss = await cdp.evaluate(`(() => {
     const malicious = ${JSON.stringify(
       JSON.stringify({
-        app: 'MooreStudio',
+        app: 'FSM-studio',
         schemaVersion: 1,
         version: '4.0',
         states: [
@@ -522,10 +589,10 @@ try {
         savedViews: []
       })
     )};
-    window.MooreFeatures.importText(malicious, 'xss.moore.json');
-    window.MooreFeatures.closeValidator();
-    window.__MooreTest.openSearchModal();
-    window.__MooreTest.renderSearchResults('');
+    window.FsmStudioFeatures.importText(malicious, 'xss.moore.json');
+    window.FsmStudioFeatures.closeValidator();
+    window.__FsmStudioTest.openSearchModal();
+    window.__FsmStudioTest.renderSearchResults('');
     const nameInput = document.querySelector('#search-results-list .st-name-edit');
     const result = {
       injected: !!document.querySelector('#search-results-list img'),
@@ -544,10 +611,10 @@ try {
   console.log('✓ HTML escaping of imported names');
 
   const table = await cdp.evaluate(`(() => {
-    window.__MooreTest.openTableModal();
+    window.__FsmStudioTest.openTableModal();
     const text = document.getElementById('table-modal-content').textContent;
     const hasImg = !!document.querySelector('#table-modal-content img');
-    window.__MooreTest.closeTableModal();
+    window.__FsmStudioTest.closeTableModal();
     return { text, hasImg };
   })()`);
   assert(!table.hasImg, 'table rendered injected HTML');
@@ -557,9 +624,9 @@ try {
 
   const alphabetFlow = await cdp.evaluate(`(() => {
     const base = {
-      app: 'MooreStudio',
-      schemaVersion: window.MooreCore.SCHEMA_VERSION,
-      version: window.MooreCore.APP_VERSION,
+      app: 'FSM-studio',
+      schemaVersion: window.FsmStudioCore.SCHEMA_VERSION,
+      version: window.FsmStudioCore.APP_VERSION,
       states: [
         { id: 'a0', name: 'q0', output: '0', isInitial: true },
         { id: 'a1', name: 'q1', output: '1' }
@@ -573,24 +640,24 @@ try {
     };
 
     // 1. A compact range in a label must still produce every table column.
-    window.MooreFeatures.importText(JSON.stringify({
+    window.FsmStudioFeatures.importText(JSON.stringify({
       ...base,
       alphabet: [],
       transitions: [{ id: 't0', from: 'a0', to: 'a1', label: '2-9' }]
     }), 'range.moore.json');
-    window.MooreFeatures.closeValidator();
-    window.__MooreTest.openTableModal();
+    window.FsmStudioFeatures.closeValidator();
+    window.__FsmStudioTest.openTableModal();
     const labelHeaders = Array.from(document.querySelectorAll('#table-modal-content thead th'))
       .map(th => th.textContent.trim());
-    const derivedAlphabet = window.MooreFeatures.getAppState().alphabet.slice();
-    window.__MooreTest.closeTableModal();
+    const derivedAlphabet = window.FsmStudioFeatures.getAppState().alphabet.slice();
+    window.__FsmStudioTest.closeTableModal();
 
     // 2. The Σ panel accepts a range and the table follows the declared order.
-    window.MooreFeatures.importText(JSON.stringify({
+    window.FsmStudioFeatures.importText(JSON.stringify({
       ...base,
       alphabet: ['0', '1']
     }), 'sigma.moore.json');
-    window.MooreFeatures.closeValidator();
+    window.FsmStudioFeatures.closeValidator();
     document.getElementById('btn-open-alphabet').click();
     const addInput = document.getElementById('inp-alphabet-add');
     addInput.value = '2-9';
@@ -600,23 +667,23 @@ try {
     const chips = Array.from(document.querySelectorAll('#alphabet-chips [data-remove]'))
       .map(chip => chip.dataset.remove);
     document.getElementById('alphabet-done').click();
-    window.__MooreTest.openTableModal();
+    window.__FsmStudioTest.openTableModal();
     const declaredHeaders = Array.from(document.querySelectorAll('#table-modal-content thead th'))
       .map(th => th.textContent.trim());
-    window.__MooreTest.closeTableModal();
+    window.__FsmStudioTest.closeTableModal();
 
     // 3. The transition inspector offers the declared symbols as chips.
-    window.__MooreTest.selectTransition('t0');
-    window.__MooreTest.syncInspectorUI();
+    window.__FsmStudioTest.selectTransition('t0');
+    window.__FsmStudioTest.syncInspectorUI();
     const paletteChips = Array.from(document.querySelectorAll('#trans-alphabet-palette [data-toggle-symbol]'))
       .map(chip => chip.dataset.toggleSymbol);
     document.querySelector('#trans-alphabet-palette [data-toggle-symbol="3"]').click();
-    const labelAfterToggle = window.MooreFeatures.getAppState().transitions.find(t => t.id === 't0').label;
+    const labelAfterToggle = window.FsmStudioFeatures.getAppState().transitions.find(t => t.id === 't0').label;
 
     // 4. Chips can be reordered and the order is persisted in Σ.
     document.getElementById('btn-open-alphabet').click();
     document.querySelector('#alphabet-chips [data-move="1"][data-direction="1"]').click();
-    const reordered = window.MooreFeatures.getAppState().alphabet.slice();
+    const reordered = window.FsmStudioFeatures.getAppState().alphabet.slice();
     document.getElementById('alphabet-done').click();
 
     return {
@@ -668,9 +735,9 @@ try {
 
   const unifiedTable = await cdp.evaluate(`(() => {
     const project = {
-      app: 'MooreStudio',
-      schemaVersion: window.MooreCore.SCHEMA_VERSION,
-      version: window.MooreCore.APP_VERSION,
+      app: 'FSM-studio',
+      schemaVersion: window.FsmStudioCore.SCHEMA_VERSION,
+      version: window.FsmStudioCore.APP_VERSION,
       states: [
         { id: 'u0', name: 'q0', output: '0', isInitial: true },
         { id: 'u1', name: 'q1', output: '1' },
@@ -684,16 +751,16 @@ try {
       savedViews: [],
       alphabet: ['0']
     };
-    window.MooreFeatures.importText(JSON.stringify(project), 'branching.moore.json');
-    window.MooreFeatures.closeValidator();
-    window.__MooreTest.openTableModal();
+    window.FsmStudioFeatures.importText(JSON.stringify(project), 'branching.moore.json');
+    window.FsmStudioFeatures.closeValidator();
+    window.__FsmStudioTest.openTableModal();
     const headers = Array.from(document.querySelectorAll('#table-modal-content thead th')).map(th => th.textContent.trim());
     const cells = Array.from(document.querySelectorAll('#table-modal-content tbody tr:first-child td')).map(td => td.textContent.trim());
-    window.__MooreTest.closeTableModal();
+    window.__FsmStudioTest.closeTableModal();
 
-    const state = window.MooreFeatures.getAppState();
-    const table = window.MooreCore.buildMooreTable(state.states, state.transitions, state.alphabet, t => window.MooreCore.expandSymbols(t.label));
-    return { headers, cells, csv: window.MooreCore.tableToCsv(table) };
+    const state = window.FsmStudioFeatures.getAppState();
+    const table = window.FsmStudioCore.buildMooreTable(state.states, state.transitions, state.alphabet, t => window.FsmStudioCore.expandSymbols(t.label));
+    return { headers, cells, csv: window.FsmStudioCore.tableToCsv(table) };
   })()`);
 
   assert(
@@ -713,9 +780,9 @@ try {
 
   const textInspector = await cdp.evaluate(`(() => {
     const project = {
-      app: 'MooreStudio',
-      schemaVersion: window.MooreCore.SCHEMA_VERSION,
-      version: window.MooreCore.APP_VERSION,
+      app: 'FSM-studio',
+      schemaVersion: window.FsmStudioCore.SCHEMA_VERSION,
+      version: window.FsmStudioCore.APP_VERSION,
       states: [],
       transitions: [],
       annotations: [{
@@ -725,8 +792,8 @@ try {
       savedViews: [],
       alphabet: ['0']
     };
-    window.MooreFeatures.importText(JSON.stringify(project), 'text.moore.json');
-    const T = window.__MooreTest;
+    window.FsmStudioFeatures.importText(JSON.stringify(project), 'text.moore.json');
+    const T = window.__FsmStudioTest;
     T.selectAnnotation('txt1');
     T.syncInspectorUI();
     return {
@@ -743,9 +810,9 @@ try {
 
   const dragState = await cdp.evaluate(`(async () => {
     const project = {
-      app: 'MooreStudio',
-      schemaVersion: window.MooreCore.SCHEMA_VERSION,
-      version: window.MooreCore.APP_VERSION,
+      app: 'FSM-studio',
+      schemaVersion: window.FsmStudioCore.SCHEMA_VERSION,
+      version: window.FsmStudioCore.APP_VERSION,
       states: [{
         id: 'qdrag', name: 'qdrag', output: '0', x: 512, y: 112, isInitial: true
       }],
@@ -754,9 +821,9 @@ try {
       savedViews: [],
       alphabet: ['0']
     };
-    window.MooreFeatures.importText(JSON.stringify(project), 'drag.moore.json');
+    window.FsmStudioFeatures.importText(JSON.stringify(project), 'drag.moore.json');
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-    const state = window.MooreFeatures.getAppState().states.find(s => s.id === 'qdrag');
+    const state = window.FsmStudioFeatures.getAppState().states.find(s => s.id === 'qdrag');
     const circle = document.querySelector('[data-state-id="qdrag"] circle');
     const rect = circle.getBoundingClientRect();
     return { x: state.x, y: state.y, cx: rect.left + rect.width / 2, cy: rect.top + rect.height / 2 };
@@ -791,11 +858,11 @@ try {
 
   await mouseDrag(dragState.cx, dragState.cy, dragState.cx + 2, dragState.cy + 2);
   const afterJitter = await cdp.evaluate(`(() => {
-    const state = window.MooreFeatures.getAppState().states.find(s => s.id === 'qdrag');
+    const state = window.FsmStudioFeatures.getAppState().states.find(s => s.id === 'qdrag');
     const top = document.elementFromPoint(${dragState.cx}, ${dragState.cy});
     return {
       x: state.x, y: state.y,
-      selected: window.MooreFeatures.getAppState().selIds.has('qdrag'),
+      selected: window.FsmStudioFeatures.getAppState().selIds.has('qdrag'),
       top: top ? (top.tagName + '.' + (top.getAttribute('class') || '').slice(0, 80)) : 'none',
       modals: Array.from(document.querySelectorAll('[id$="-modal"]')).filter(m => !m.classList.contains('hidden')).map(m => m.id)
     };
@@ -806,13 +873,13 @@ try {
   console.log('✓ click selects without moving');
 
   const dragBefore = await cdp.evaluate(`(() => {
-    const state = window.MooreFeatures.getAppState().states.find(s => s.id === 'qdrag');
+    const state = window.FsmStudioFeatures.getAppState().states.find(s => s.id === 'qdrag');
     const rect = document.querySelector('[data-state-id="qdrag"] circle').getBoundingClientRect();
     return { x: state.x, y: state.y, cx: rect.left + rect.width / 2, cy: rect.top + rect.height / 2 };
   })()`);
   await mouseDrag(dragBefore.cx, dragBefore.cy, dragBefore.cx + 10, dragBefore.cy + 10);
   const afterDrag = await cdp.evaluate(`(() => {
-    const state = window.MooreFeatures.getAppState().states.find(s => s.id === 'qdrag');
+    const state = window.FsmStudioFeatures.getAppState().states.find(s => s.id === 'qdrag');
     return { x: state.x, y: state.y };
   })()`);
   assert(afterDrag.x !== dragBefore.x || afterDrag.y !== dragBefore.y, 'a real drag was blocked by the threshold');
@@ -824,7 +891,7 @@ try {
     const cp = document.getElementById('cp');
     const sv = document.getElementById('cp-sv').getBoundingClientRect();
     const hue = document.getElementById('cp-h').getBoundingClientRect();
-    const state = window.MooreFeatures.getAppState().states.find(s => s.id === 'qdrag');
+    const state = window.FsmStudioFeatures.getAppState().states.find(s => s.id === 'qdrag');
     return {
       open: !cp.classList.contains('hidden'),
       fill: state.fill,
@@ -840,7 +907,9 @@ try {
     colorPicker.sv.left + colorPicker.sv.width * 0.75,
     colorPicker.sv.top + colorPicker.sv.height * 0.75
   );
-  const afterSvDrag = await cdp.evaluate(`window.MooreFeatures.getAppState().states.find(s => s.id === 'qdrag').fill`);
+  const afterSvDrag = await cdp.evaluate(
+    `window.FsmStudioFeatures.getAppState().states.find(s => s.id === 'qdrag').fill`
+  );
   assert(afterSvDrag !== colorPicker.fill, 'dragging the saturation/value pad did not change the color');
 
   await mouseDrag(
@@ -849,7 +918,9 @@ try {
     colorPicker.hue.left + colorPicker.hue.width * 0.8,
     colorPicker.hue.top + colorPicker.hue.height / 2
   );
-  const afterHueDrag = await cdp.evaluate(`window.MooreFeatures.getAppState().states.find(s => s.id === 'qdrag').fill`);
+  const afterHueDrag = await cdp.evaluate(
+    `window.FsmStudioFeatures.getAppState().states.find(s => s.id === 'qdrag').fill`
+  );
   assert(afterHueDrag !== afterSvDrag, 'dragging the hue bar did not change the color');
   passed++;
   console.log('✓ color picker supports dragging on pad and hue bar');
@@ -870,7 +941,7 @@ try {
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await sleep(80);
   const afterTouchDrag = await cdp.evaluate(
-    `window.MooreFeatures.getAppState().states.find(s => s.id === 'qdrag').fill`
+    `window.FsmStudioFeatures.getAppState().states.find(s => s.id === 'qdrag').fill`
   );
   assert(afterTouchDrag !== afterHueDrag, 'touch dragging the hue bar did not change the color');
   passed++;
@@ -879,13 +950,13 @@ try {
   // Re-import a standard project with states and transitions for the next tests
   await cdp.evaluate(`(async () => {
     const project = ${projectJson()};
-    window.MooreFeatures.importText(JSON.stringify(project), 'test.moore.json');
-    window.MooreFeatures.closeValidator();
+    window.FsmStudioFeatures.importText(JSON.stringify(project), 'test.moore.json');
+    window.FsmStudioFeatures.closeValidator();
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   })()`);
 
   // Test State Decimal to Binary Converter
-  await cdp.evaluate(`window.__MooreTest.selectState('q0')`);
+  await cdp.evaluate(`window.__FsmStudioTest.selectState('q0')`);
   await cdp.evaluate(`(() => {
     const decInput = document.getElementById('inp-state-output-dec');
     const bitsInput = document.getElementById('inp-state-output-bits');
@@ -894,7 +965,9 @@ try {
     decInput.dispatchEvent(new Event('input'));
     decInput.dispatchEvent(new Event('change'));
   })()`);
-  const outputBinary = await cdp.evaluate(`window.MooreFeatures.getAppState().states.find(s => s.id === 'q0').output`);
+  const outputBinary = await cdp.evaluate(
+    `window.FsmStudioFeatures.getAppState().states.find(s => s.id === 'q0').output`
+  );
   assert(outputBinary === '0101', `expected binary 0101, got ${outputBinary}`);
 
   // Test expanding bit width
@@ -903,7 +976,9 @@ try {
     bitsInput.value = '8';
     bitsInput.dispatchEvent(new Event('input'));
   })()`);
-  const outputBinary8 = await cdp.evaluate(`window.MooreFeatures.getAppState().states.find(s => s.id === 'q0').output`);
+  const outputBinary8 = await cdp.evaluate(
+    `window.FsmStudioFeatures.getAppState().states.find(s => s.id === 'q0').output`
+  );
   assert(outputBinary8 === '00000101', `expected binary 00000101, got ${outputBinary8}`);
 
   // Test typing binary syncs to decimal
@@ -920,7 +995,7 @@ try {
   console.log('✓ state inspector converts decimal to binary and syncs bit width');
 
   // Test arrow stroke width slider and "Igualar a todas"
-  await cdp.evaluate(`window.__MooreTest.selectTransition('t0')`);
+  await cdp.evaluate(`window.__FsmStudioTest.selectTransition('t0')`);
   await cdp.evaluate(`(() => {
     const rng = document.getElementById('rng-trans-width');
     rng.value = '5.5';
@@ -928,13 +1003,13 @@ try {
     rng.dispatchEvent(new Event('change'));
   })()`);
   const t0Width = await cdp.evaluate(
-    `window.MooreFeatures.getAppState().transitions.find(t => t.id === 't0').strokeWidth`
+    `window.FsmStudioFeatures.getAppState().transitions.find(t => t.id === 't0').strokeWidth`
   );
   assert(t0Width === 5.5, `expected strokeWidth 5.5, got ${t0Width}`);
 
   await cdp.evaluate(`document.getElementById('btn-trans-width-all').click()`);
   const allWidthsMatch = await cdp.evaluate(
-    `window.MooreFeatures.getAppState().transitions.every(t => t.strokeWidth === 5.5)`
+    `window.FsmStudioFeatures.getAppState().transitions.every(t => t.strokeWidth === 5.5)`
   );
   assert(allWidthsMatch, 'not all transitions matched strokeWidth 5.5 after clicking Igualar a todas');
   passed++;
@@ -949,18 +1024,18 @@ try {
   })()`);
   await cdp.evaluate(`document.getElementById('btn-trans-labelsize-all').click()`);
   const allLabelsMatch = await cdp.evaluate(
-    `window.MooreFeatures.getAppState().transitions.every(t => t.labelSize === 22)`
+    `window.FsmStudioFeatures.getAppState().transitions.every(t => t.labelSize === 22)`
   );
   assert(allLabelsMatch, 'not all transitions matched labelSize 22 after clicking Igualar a todas');
   passed++;
   console.log('✓ transition label size "Igualar a todas" button');
 
   // Test tablet mode: touch only pans canvas, stylus/pen uses tools
-  await cdp.evaluate(`window.MooreFeatures.setTabletMode(true)`);
-  const isTablet = await cdp.evaluate(`window.MooreFeatures.isTabletMode()`);
+  await cdp.evaluate(`window.FsmStudioFeatures.setTabletMode(true)`);
+  const isTablet = await cdp.evaluate(`window.FsmStudioFeatures.isTabletMode()`);
   assert(isTablet, 'tablet mode was not set');
 
-  const initialViewX = await cdp.evaluate(`window.MooreFeatures.getAppState().view.x`);
+  const initialViewX = await cdp.evaluate(`window.FsmStudioFeatures.getAppState().view.x`);
   const canvasBox = await cdp.evaluate(`(() => {
     const r = document.getElementById('main-svg').getBoundingClientRect();
     return { left: r.left, top: r.top, width: r.width, height: r.height };
@@ -983,7 +1058,7 @@ try {
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await sleep(60);
 
-  const newViewX = await cdp.evaluate(`window.MooreFeatures.getAppState().view.x`);
+  const newViewX = await cdp.evaluate(`window.FsmStudioFeatures.getAppState().view.x`);
   assert(
     Math.abs(newViewX - (initialViewX + 60)) <= 2,
     `touch did not pan canvas properly: ${newViewX} vs ${initialViewX + 60}`
@@ -991,7 +1066,7 @@ try {
 
   // In tablet mode, touch tapping state element must NOT select it (only pan)
   await cdp.evaluate(`(() => {
-    const app = window.MooreFeatures.getAppState();
+    const app = window.FsmStudioFeatures.getAppState();
     app.selectedStateId = null;
     app.selIds.clear();
   })()`);
@@ -1001,7 +1076,7 @@ try {
   });
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await sleep(60);
-  const selectedAfterTouch = await cdp.evaluate(`window.MooreFeatures.getAppState().selectedStateId`);
+  const selectedAfterTouch = await cdp.evaluate(`window.FsmStudioFeatures.getAppState().selectedStateId`);
   assert(selectedAfterTouch === null, 'touch tap should not select elements when in tablet mode');
 
   passed++;
@@ -1009,7 +1084,7 @@ try {
 
   // Test Export Preview Modal & Offset Fix
   const svgExport = await cdp.evaluate(`(() => {
-    const res = window.__MooreTest.buildExportSvgClone({ transparent: true });
+    const res = window.__FsmStudioTest.buildExportSvgClone({ transparent: true });
     return {
       width: res.width,
       height: res.height,
@@ -1024,14 +1099,14 @@ try {
   assert(svgExport.hasTranslation, 'export SVG is missing translate wrapper, which causes offset elements');
   assert(svgExport.hasSvgDefs, 'export SVG is missing marker defs');
 
-  const svgOpaque = await cdp.evaluate(`window.__MooreTest.buildExportSvgClone({ transparent: false }).svgString`);
+  const svgOpaque = await cdp.evaluate(`window.__FsmStudioTest.buildExportSvgClone({ transparent: false }).svgString`);
   assert(
     svgOpaque.includes('<rect width="100%" height="100%" fill="#FFFFFF" />'),
     'opaque export is missing white background rect'
   );
 
   // Test opening export preview modal
-  await cdp.evaluate(`window.__MooreTest.openExportPreview('png-white')`);
+  await cdp.evaluate(`window.__FsmStudioTest.openExportPreview('png-white')`);
   const modalState = await cdp.evaluate(`(() => {
     const modal = document.getElementById('export-preview-modal');
     const img = document.getElementById('export-preview-img');
@@ -1071,7 +1146,7 @@ try {
   assert(pdfState.btnLabel === 'Descargar PDF', `unexpected PDF button label: ${pdfState.btnLabel}`);
 
   // Close modal
-  await cdp.evaluate(`window.__MooreTest.closeExportPreview()`);
+  await cdp.evaluate(`window.__FsmStudioTest.closeExportPreview()`);
   const modalClosed = await cdp.evaluate(
     `document.getElementById('export-preview-modal').classList.contains('hidden')`
   );
@@ -1085,7 +1160,7 @@ try {
   const minModalState = await cdp.evaluate(`(() => {
     const modal = document.getElementById('minimizer-modal');
     const body = document.getElementById('minimizer-body');
-    const report = window.MooreFeatures.getLastMinimization();
+    const report = window.FsmStudioFeatures.getLastMinimization();
     return {
       open: !modal.classList.contains('hidden'),
       hasContent: body && body.children.length > 0,
@@ -1120,9 +1195,9 @@ try {
 
   // Test Portal Connector (Stub) Toggle on Transition
   const portalTest = await cdp.evaluate(`(() => {
-    const tr = window.MooreFeatures.getAppState().transitions.find(t => t.from !== t.to);
+    const tr = window.FsmStudioFeatures.getAppState().transitions.find(t => t.from !== t.to);
     if (!tr) return null;
-    window.__MooreTest.selectTransition(tr.id);
+    window.__FsmStudioTest.selectTransition(tr.id);
     const chk = document.getElementById('chk-trans-portal');
     const wasChecked = chk.checked;
     chk.click();
@@ -1145,12 +1220,12 @@ try {
 
   // Test dragging portal handle knob to displace/rotate around state
   const portalKnobPos = await cdp.evaluate(`(() => {
-    const app = window.MooreFeatures.getAppState();
+    const app = window.FsmStudioFeatures.getAppState();
     const tr = app.transitions.find(t => t.from !== t.to);
     tr.isPortal = true;
     if (window.geometryCache && window.geometryCache.clear) window.geometryCache.clear();
-    window.__MooreTest.selectTransition(tr.id);
-    window.__MooreTest.renderAll();
+    window.__FsmStudioTest.selectTransition(tr.id);
+    window.__FsmStudioTest.renderAll();
     const knob = document.querySelector('[data-handle-type="curve"]');
     if (!knob) return null;
     const rect = knob.getBoundingClientRect();
@@ -1167,11 +1242,11 @@ try {
   await mouseDrag(portalKnobPos.cx, portalKnobPos.cy, portalKnobPos.cx + 40, portalKnobPos.cy + 40);
 
   const hasPortalAngle = await cdp.evaluate(`(() => {
-    const tr = window.MooreFeatures.getAppState().transitions.find(t => t.id === '${portalKnobPos.trId}');
+    const tr = window.FsmStudioFeatures.getAppState().transitions.find(t => t.id === '${portalKnobPos.trId}');
     const ok = typeof tr.portalAngle === 'number';
     tr.isPortal = false;
     if (window.geometryCache && window.geometryCache.clear) window.geometryCache.clear();
-    window.__MooreTest.renderAll();
+    window.__FsmStudioTest.renderAll();
     return ok;
   })()`);
   assert(hasPortalAngle, 'portalAngle was not updated on dragging portal handle');
@@ -1184,9 +1259,9 @@ try {
 
   const presentation = await cdp.evaluate(`(async () => {
     const project = {
-      app: 'MooreStudio',
-      schemaVersion: window.MooreCore.SCHEMA_VERSION,
-      version: window.MooreCore.APP_VERSION,
+      app: 'FSM-studio',
+      schemaVersion: window.FsmStudioCore.SCHEMA_VERSION,
+      version: window.FsmStudioCore.APP_VERSION,
       states: [
         { id: 's0', name: 'q0', output: '0', isInitial: true, x: 200, y: 200 },
         { id: 's1', name: 'q1', output: '1', x: 520, y: 200 }
@@ -1200,15 +1275,15 @@ try {
       ],
       alphabet: ['0']
     };
-    window.MooreFeatures.importText(JSON.stringify(project), 'presentation.moore.json');
-    window.MooreFeatures.closeValidator();
+    window.FsmStudioFeatures.importText(JSON.stringify(project), 'presentation.moore.json');
+    window.FsmStudioFeatures.closeValidator();
 
     const sleep = ms => new Promise(r => setTimeout(r, ms));
     const counter = () => document.getElementById('pres-counter').textContent.trim();
     const title = () => document.getElementById('pres-view-title').textContent.trim();
-    const views = () => window.MooreFeatures.getAppState().savedViews;
+    const views = () => window.FsmStudioFeatures.getAppState().savedViews;
 
-    window.__MooreTest.openPresentationMode();
+    window.__FsmStudioTest.openPresentationMode();
     const opened = {
       mode: document.body.classList.contains('presentation-mode'),
       counter: counter(),
@@ -1216,7 +1291,7 @@ try {
       total: views().length
     };
 
-    window.__MooreTest.goToPresentationIndex(1);
+    window.__FsmStudioTest.goToPresentationIndex(1);
     const afterNext = { counter: counter(), title: title() };
 
     // Idle auto-hide must not trigger immediately, and must kick in after the delay.
@@ -1227,7 +1302,7 @@ try {
     const idleReset = document.body.classList.contains('pres-idle');
 
     // Deleting the current view (index 1 of 3) must clamp the index and keep the counter sane.
-    window.__MooreTest.deleteSavedView(views()[1].id);
+    window.__FsmStudioTest.deleteSavedView(views()[1].id);
     const confirmVisible = !document.getElementById('confirm-modal').classList.contains('hidden');
     document.getElementById('confirm-ok').click();
     await sleep(80);
@@ -1239,13 +1314,13 @@ try {
     };
 
     // Rename and reorder the view being presented.
-    const currentView = views()[window.MooreFeatures.getAppState().presentationIndex];
-    window.__MooreTest.renameSavedView(currentView.id, 'Portada');
+    const currentView = views()[window.FsmStudioFeatures.getAppState().presentationIndex];
+    window.__FsmStudioTest.renameSavedView(currentView.id, 'Portada');
     const renamedTitle = title();
-    window.__MooreTest.moveSavedView(currentView.id, -1);
+    window.__FsmStudioTest.moveSavedView(currentView.id, -1);
     const order = views().map(v => v.name);
 
-    window.__MooreTest.exitPresentationMode();
+    window.__FsmStudioTest.exitPresentationMode();
     const exited = {
       mode: document.body.classList.contains('presentation-mode'),
       idle: document.body.classList.contains('pres-idle'),

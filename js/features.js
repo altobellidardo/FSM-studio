@@ -1,5 +1,5 @@
 /*
- * MooreStudio UI features that live outside the original editor core:
+ * FSM-studio UI features that live outside the original editor core:
  * - safe JSON import (file picker + drag & drop)
  * - structural validator and word simulator
  * - annotation batch editing
@@ -14,7 +14,14 @@ import { renderAll, scheduleRender, updateViewportTransform } from './diagram/re
 import { syncTabletModeUI } from './interaction/pointer.js';
 import { beginHistoryTransaction, commitHistoryTransaction, pushHistoryStep } from './state/history.js';
 import { appState, rebuildStateMap, stateMap } from './state/model.js';
-import { autoSaveToStorage, drafts, flushDraft, persistDrafts } from './state/storage.js';
+import {
+  autoSaveToStorage,
+  drafts,
+  flushDraft,
+  migrateLegacyDatabase,
+  migrateLegacyLocalStorage,
+  persistDrafts
+} from './state/storage.js';
 import { cpBind, cpHandlers } from './ui/color-picker.js';
 import { $, hideModal, showModal, toast } from './ui/dom.js';
 import { buildExportSvgClone, calculateDiagramBounds, closeExportPreview, openExportPreview } from './ui/export.js';
@@ -282,7 +289,7 @@ function openImportReport(result, fileName) {
       }
     : {
         title: 'El archivo no se importó',
-        detail: 'Revisá los errores y volvé a intentar con un proyecto exportado por MooreStudio.'
+        detail: 'Revisá los errores y volvé a intentar con un proyecto exportado por FSM-studio.'
       };
   renderReport(findings, result.stats, summary);
   showModal($('validator-modal'));
@@ -938,8 +945,8 @@ function bindButtons() {
 }
 
 function onReady(callback) {
-  if (window.__mooreReady) callback();
-  else window.addEventListener('moore:ready', callback, { once: true });
+  if (window.__fsmStudioReady) callback();
+  else window.addEventListener('fsm-studio:ready', callback, { once: true });
 }
 
 bindButtons();
@@ -953,7 +960,7 @@ onReady(() => {
   if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons();
 });
 
-window.MooreFeatures = {
+window.FsmStudioFeatures = {
   importText,
   importFile,
   handleFiles,
@@ -987,7 +994,7 @@ window.MooreFeatures = {
 // created when the page is opened with ?e2e=1, so production builds keep
 // their editor internals private.
 if (location.search.includes('e2e=1')) {
-  window.__MooreTest = {
+  window.__FsmStudioTest = {
     selectState,
     selectTransition,
     toggleState,
@@ -1003,6 +1010,8 @@ if (location.search.includes('e2e=1')) {
     closeExportPreview,
     buildExportSvgClone,
     calculateDiagramBounds,
+    migrateLegacyDatabase,
+    migrateLegacyLocalStorage,
     openMinimizer,
     closeMinimizer,
     getLastMinimization: () => lastMinimization,

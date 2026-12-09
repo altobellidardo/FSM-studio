@@ -1,5 +1,5 @@
 /*
- * MooreStudio - Keyboard Shortcuts, Clipboard, Modes & Global Hotkeys
+ * FSM-studio - Keyboard Shortcuts, Clipboard, Modes & Global Hotkeys
  */
 import { geometryCache, svg } from '../diagram/geometry.js';
 import { updateSmartGuidesBtn } from '../diagram/guides.js';
@@ -185,7 +185,7 @@ export function initShortcutsUI() {
     btnTheme.addEventListener('click', () => {
       const isDarkTheme = document.documentElement.classList.toggle('dark');
       try {
-        localStorage.setItem('moore_studio_theme', isDarkTheme ? 'dark' : 'light');
+        localStorage.setItem('fsm_studio_theme', isDarkTheme ? 'dark' : 'light');
       } catch {}
       renderHistoryTimeline();
       scheduleRender();

@@ -1,5 +1,5 @@
 /*
- * MooreStudio - Smart Alignment Guides & Magnetic Snapping Engine
+ * FSM-studio - Smart Alignment Guides & Magnetic Snapping Engine
  */
 import { appState } from '../state/model.js';
 import { getCollapsedGroupPillBounds, isStateInCollapsedGroup, smartGuidesLayer } from './geometry.js';

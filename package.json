@@ -1,5 +1,5 @@
 {
-  "name": "moore-studio",
+  "name": "fsm-studio",
   "version": "4.0.0",
   "private": true,
   "type": "module",
@@ -13,7 +13,7 @@
     "format:check": "biome format",
     "test": "bun test",
     "test:e2e": "bun run tests/e2e.mjs",
-    "test:offline": "bun run tests/e2e.mjs MooreStudio.offline.html",
+    "test:offline": "bun run tests/e2e.mjs FSM-studio.offline.html",
     "verify": "bun run format:check && bun run lint && bun run build && bun test && bun run test:e2e && bun run test:offline"
   },
   "engines": {

@@ -1,6 +1,6 @@
 # Vendored offline dependencies
 
-These files are copied into `dist/MooreStudio.offline.html` by `bun run build`.
+These files are copied into `dist/FSM-studio.offline.html` by `bun run build`.
 They are not loaded in the regular builds, which keep using their CDNs.
 
 | File | Version | Source | License |

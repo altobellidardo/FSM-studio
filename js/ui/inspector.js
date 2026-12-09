@@ -1,5 +1,5 @@
 /*
- * MooreStudio - Selection & Inspector Panel Bindings
+ * FSM-studio - Selection & Inspector Panel Bindings
  */
 import * as core from '../core/index.js';
 import { alignStates, distributeStates, reverseTransitions, straightenTransitions } from '../core/arrange.js';

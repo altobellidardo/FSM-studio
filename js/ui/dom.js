@@ -1,5 +1,5 @@
 /*
- * MooreStudio - Shared DOM helpers.
+ * FSM-studio - Shared DOM helpers.
  *
  * The UI modules are classic scripts sharing one global scope, so these
  * helpers have to live in a single place: three copies of the modal helpers
