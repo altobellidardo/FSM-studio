@@ -259,7 +259,7 @@ export function initShortcutsUI() {
         closeConfirmModal();
         return;
       }
-      if (modalOpen('views-modal') && typeof closeViewsModal === 'function') {
+      if (modalOpen('views-modal')) {
         closeViewsModal();
         return;
       }
@@ -268,12 +268,12 @@ export function initShortcutsUI() {
         return;
       }
       clearSelection();
-      if (typeof closeContextMenu === 'function') closeContextMenu();
-      if (typeof closeSearchModal === 'function') closeSearchModal();
-      if (typeof closeTableModal === 'function') closeTableModal();
-      if (typeof closeProject === 'function') closeProject();
-      if (typeof closeColorPicker === 'function') closeColorPicker();
-      if (typeof closeExportPreview === 'function') closeExportPreview();
+      closeContextMenu();
+      closeSearchModal();
+      closeTableModal();
+      closeProject();
+      closeColorPicker();
+      closeExportPreview();
       return;
     }
 
@@ -331,7 +331,7 @@ export function initShortcutsUI() {
     }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
       e.preventDefault();
-      if (typeof openSearchModal === 'function') openSearchModal();
+      openSearchModal();
       return;
     }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c') {

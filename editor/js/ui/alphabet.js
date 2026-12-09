@@ -26,7 +26,7 @@ const previewEl = $('alphabet-preview');
 
 const DEFAULT_PREVIEW = 'Aceptá rangos inclusivos: 2-9 o a-c. También podés pegar 0,1,2.';
 
-export function alphabet() {
+function alphabet() {
   return Array.isArray(appState.alphabet) ? appState.alphabet : [];
 }
 
@@ -40,16 +40,14 @@ function refreshAfterAlphabetChange(actionName) {
   if (actionName) pushHistoryStep(actionName);
   renderAlphabetUI();
   renderTransitionAlphabetPalette();
-  if (typeof scheduleRender === 'function') scheduleRender();
-  if (typeof autoSaveToStorage === 'function') autoSaveToStorage();
+  scheduleRender();
+  autoSaveToStorage();
   const tableModal = $('table-modal');
-  if (tableModal && !tableModal.classList.contains('hidden') && typeof renderMooreTable === 'function') {
-    renderMooreTable();
-  }
+  if (tableModal && !tableModal.classList.contains('hidden')) renderMooreTable();
 }
 
 function setAlphabet(next, actionName) {
-  const normalized = core.normalizeAlphabet(next, { maxSymbols: core.MAX_ALPHABET_SIZE || 64 });
+  const normalized = core.normalizeAlphabet(next, { maxSymbols: core.MAX_ALPHABET_SIZE });
   appState.alphabet = normalized.symbols;
   if (normalized.dropped > 0) {
     toast(`${normalized.dropped} símbolo(s) descartado(s) por exceder el límite.`);
@@ -107,26 +105,27 @@ function chipButton(symbol, index, total) {
 }
 
 export function renderAlphabetUI() {
-  if (badgeEl) badgeEl.textContent = String(alphabet().length);
+  const symbols = alphabet();
+  if (badgeEl) badgeEl.textContent = String(symbols.length);
 
   if (chipsHost) {
     chipsHost.innerHTML = '';
-    if (!alphabet().length) {
+    if (!symbols.length) {
       const empty = document.createElement('span');
       empty.className = 'text-[11px] text-slate-400';
       empty.textContent = 'Sin alfabeto declarado: se deduce de las etiquetas.';
       chipsHost.appendChild(empty);
     } else {
-      alphabet().forEach((symbol, index) => {
-        chipsHost.appendChild(chipButton(symbol, index, alphabet().length));
+      symbols.forEach((symbol, index) => {
+        chipsHost.appendChild(chipButton(symbol, index, symbols.length));
       });
     }
   }
 
-  if (countEl) countEl.textContent = `${alphabet().length} símbolos`;
+  if (countEl) countEl.textContent = `${symbols.length} símbolos`;
 
   if (undeclaredEl) {
-    const declared = new Set(alphabet());
+    const declared = new Set(symbols);
     const used = core.symbolsInUse({ transitions: appState.transitions });
     const outside = used.filter(symbol => !declared.has(symbol));
     if (outside.length) {
@@ -167,7 +166,8 @@ export function renderTransitionAlphabetPalette() {
   if (!host) return;
 
   const transition = appState.transitions.find(t => t.id === appState.selectedTransId);
-  if (!transition || !alphabet().length) {
+  const symbols = alphabet();
+  if (!transition || !symbols.length) {
     host.classList.add('hidden');
     host.innerHTML = '';
     return;
@@ -185,7 +185,7 @@ export function renderTransitionAlphabetPalette() {
   row.className = 'flex flex-wrap gap-1';
 
   const active = new Set(core.expandSymbols(transition.label));
-  alphabet().forEach(symbol => {
+  symbols.forEach(symbol => {
     const chip = document.createElement('button');
     chip.type = 'button';
     chip.dataset.toggleSymbol = symbol;
@@ -209,7 +209,7 @@ function addSymbols(rawText) {
   const text = String(rawText || '').trim();
   if (!text) return;
 
-  const parsed = core.parseLabel(text, { maxSymbols: core.MAX_ALPHABET_SIZE || 64 });
+  const parsed = core.parseLabel(text, { maxSymbols: core.MAX_ALPHABET_SIZE });
   parsed.warnings.forEach(warning => {
     toast(warning.message);
   });
@@ -283,10 +283,10 @@ function toggleLabelSymbol(symbol) {
   if (input) input.value = transition.label;
 
   if (geometryCache?.clear) geometryCache.clear();
-  if (typeof scheduleRender === 'function') scheduleRender();
+  scheduleRender();
   pushHistoryStep('Editar condición desde Σ');
   renderTransitionAlphabetPalette();
-  if (typeof autoSaveToStorage === 'function') autoSaveToStorage();
+  autoSaveToStorage();
 }
 
 /* ------------------------------------------------------------------ */
@@ -300,7 +300,7 @@ function updatePreview() {
     previewEl.textContent = DEFAULT_PREVIEW;
     return;
   }
-  const parsed = core.parseLabel(text, { maxSymbols: core.MAX_ALPHABET_SIZE || 64 });
+  const parsed = core.parseLabel(text, { maxSymbols: core.MAX_ALPHABET_SIZE });
   if (!parsed.symbols.length) {
     previewEl.textContent = 'No se reconoce ningún símbolo en esa entrada.';
     return;
@@ -387,7 +387,3 @@ export function initAlphabetUI() {
 
   renderAlphabetUI();
 }
-
-window.initAlphabetUI = initAlphabetUI;
-window.renderAlphabetUI = renderAlphabetUI;
-window.renderTransitionAlphabetPalette = renderTransitionAlphabetPalette;

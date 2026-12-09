@@ -134,7 +134,7 @@ export function loadDraftsFromIDB(renderUI = true) {
   return new Promise(resolve => {
     if (!dbInstance) {
       loadDraftsStoreFallback();
-      if (renderUI && typeof renderProjectModal === 'function') renderProjectModal();
+      if (renderUI) renderProjectModal();
       resolve(drafts);
       return;
     }
@@ -151,17 +151,17 @@ export function loadDraftsFromIDB(renderUI = true) {
         if (!drafts.currentId || !drafts.items[drafts.currentId]) {
           drafts.currentId = latestDraftId();
         }
-        if (renderUI && typeof renderProjectModal === 'function') renderProjectModal();
+        if (renderUI) renderProjectModal();
         resolve(drafts);
       };
       req.onerror = () => {
         loadDraftsStoreFallback();
-        if (renderUI && typeof renderProjectModal === 'function') renderProjectModal();
+        if (renderUI) renderProjectModal();
         resolve(drafts);
       };
     } catch {
       loadDraftsStoreFallback();
-      if (renderUI && typeof renderProjectModal === 'function') renderProjectModal();
+      if (renderUI) renderProjectModal();
       resolve(drafts);
     }
   });

@@ -1020,7 +1020,7 @@ export function openDraft(id, fit) {
   clearSelection();
   pushHistoryStep('Abrir borrador');
   scheduleRender();
-  if (typeof renderAlphabetUI === 'function') renderAlphabetUI();
+  renderAlphabetUI();
   if (fit) fitDiagramToScreen();
   persistDrafts();
 }

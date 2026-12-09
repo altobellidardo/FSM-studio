@@ -125,12 +125,12 @@ function dragThresholdPassed(e) {
 }
 
 function onPointerDown(e) {
-  if (typeof closeContextMenu === 'function') closeContextMenu();
+  closeContextMenu();
   const exportDropdown = document.getElementById('export-dropdown');
   if (exportDropdown) exportDropdown.classList.add('hidden');
   const annDropdown = document.getElementById('annotation-dropdown');
   if (annDropdown) annDropdown.classList.add('hidden');
-  if (typeof closeColorPicker === 'function') closeColorPicker();
+  closeColorPicker();
 
   if (e.pointerType === 'touch') e.preventDefault();
   const ae = document.activeElement;
@@ -176,7 +176,7 @@ function onPointerDown(e) {
 
   if (annAction === 'toggle-fold' && annId) {
     e.stopPropagation();
-    if (typeof toggleGroupFold === 'function') toggleGroupFold(annId);
+    toggleGroupFold(annId);
     return;
   }
 
@@ -190,7 +190,7 @@ function onPointerDown(e) {
       e.stopPropagation();
       gestureState.lastTitleTap = { id: null, t: 0 };
       setTimeout(() => {
-        if (typeof openGroupTitleInlineEditor === 'function') openGroupTitleInlineEditor(annId);
+        openGroupTitleInlineEditor(annId);
       }, 30);
       return;
     }
@@ -199,15 +199,15 @@ function onPointerDown(e) {
   if (appState.eyedropperActive) {
     if (stateId) {
       const st = stateMap.get(stateId);
-      if (st && typeof applyEyedropperHex === 'function') applyEyedropperHex(st.fill || '#FFFFFF');
+      if (st) applyEyedropperHex(st.fill || '#FFFFFF');
     } else if (transId) {
       const tr = appState.transitions.find(t => t.id === transId);
-      if (tr && typeof applyEyedropperHex === 'function') applyEyedropperHex(tr.color || '#1E293B');
+      if (tr) applyEyedropperHex(tr.color || '#1E293B');
     } else if (annId) {
       const an = appState.annotations.find(a => a.id === annId);
-      if (an && typeof applyEyedropperHex === 'function') applyEyedropperHex(an.stroke || '#6366F1');
+      if (an) applyEyedropperHex(an.stroke || '#6366F1');
     }
-    if (typeof stopCanvasEyedropper === 'function') stopCanvasEyedropper();
+    stopCanvasEyedropper();
     return;
   }
 
@@ -359,7 +359,7 @@ function onPointerDown(e) {
 
     if (dbl) {
       setTimeout(() => {
-        if (typeof openLabelEditor === 'function') openLabelEditor(transId);
+        openLabelEditor(transId);
       }, 30);
       return;
     }
@@ -392,7 +392,7 @@ function onPointerDown(e) {
 
     if (dbl && ann && (ann.type === 'sticky' || ann.type === 'text')) {
       setTimeout(() => {
-        if (typeof openAnnotationInlineEditor === 'function') openAnnotationInlineEditor(annId);
+        openAnnotationInlineEditor(annId);
       }, 30);
       return;
     }

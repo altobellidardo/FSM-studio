@@ -97,8 +97,8 @@ function minimizeMoore(project) {
   const queue = [initialState.id];
   reachableSet.add(initialState.id);
 
-  while (queue.length > 0) {
-    const currId = queue.shift();
+  for (let cursor = 0; cursor < queue.length; cursor++) {
+    const currId = queue[cursor];
     const currTrans = delta.get(currId);
     if (currTrans) {
       for (const targetId of currTrans.values()) {
@@ -129,14 +129,6 @@ function minimizeMoore(project) {
 
   const partitionTrace = [];
 
-  // Helper: find block index for a state in partition
-  function getBlockIndex(stateId, partition) {
-    for (let i = 0; i < partition.length; i++) {
-      if (partition[i].stateIds.includes(stateId)) return i;
-    }
-    return -1;
-  }
-
   // Helper to format block info for trace
   function recordPartition(stepNum, name, partition, note) {
     partitionTrace.push({
@@ -161,6 +153,12 @@ function minimizeMoore(project) {
   while (stepCount < maxSteps) {
     stepCount++;
     const nextBlocks = [];
+    const blockIndexByState = new Map();
+    currentPartition.forEach((block, index) => {
+      block.stateIds.forEach(stateId => {
+        blockIndexByState.set(stateId, index);
+      });
+    });
 
     for (const block of currentPartition) {
       if (block.stateIds.length <= 1) {
@@ -176,7 +174,8 @@ function minimizeMoore(project) {
         // Signature: target block index for each symbol in alphabet
         const sigParts = alphabet.map(sym => {
           const dest = transMap ? transMap.get(sym) : null;
-          return dest ? getBlockIndex(dest, currentPartition) : 'none';
+          if (dest === null || dest === undefined) return 'none';
+          return blockIndexByState.get(dest) ?? 'none';
         });
         const sigKey = sigParts.join('|');
 

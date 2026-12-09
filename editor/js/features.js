@@ -5,8 +5,7 @@
  * - annotation batch editing
  * - Ctrl+S and relative save status
  *
- * Loaded as a classic script after app.js so it can use the editor's
- * existing globals without turning the whole app into an ES module.
+ * Loaded by main.js as an ES module; dependencies are imported explicitly.
  */
 import * as core from './core/index.js';
 import { escapeHtml } from './core/sanitize.js';
@@ -109,8 +108,8 @@ async function saveNow() {
     return false;
   }
   try {
-    if (typeof flushDraft === 'function') flushDraft();
-    if (typeof persistDrafts === 'function') await persistDrafts();
+    flushDraft();
+    await persistDrafts();
     updateSaveStatus();
     toast('Proyecto guardado en este navegador');
     return true;
@@ -425,7 +424,7 @@ function applySimHighlight() {
     transIds: new Set(lastSimulation.transIds)
   };
   highlightActive = true;
-  if (typeof renderAll === 'function') renderAll();
+  renderAll();
   renderSimulator(lastSimulation);
   return true;
 }
@@ -433,7 +432,7 @@ function applySimHighlight() {
 function clearSimHighlight() {
   appState.simHighlight = null;
   highlightActive = false;
-  if (typeof renderAll === 'function') renderAll();
+  renderAll();
   renderSimulator(lastSimulation);
 }
 
@@ -629,32 +628,26 @@ function applyMinimizedAsNewDraft() {
   const newName = `${curName} (Minimizado)`;
   const qm = lastMinimization.quotientMachine;
 
-  if (typeof createDraft === 'function') {
-    createDraft(newName, qm.states, qm.transitions, [], [], appState.alphabet);
-    closeMinimizer();
-    toast(`Nuevo borrador creado: "${newName}"`);
-  }
+  createDraft(newName, qm.states, qm.transitions, [], [], appState.alphabet);
+  closeMinimizer();
+  toast(`Nuevo borrador creado: "${newName}"`);
 }
 
 function applyMinimizedToCurrentCanvas() {
   if (!lastMinimization?.success) return;
   const qm = lastMinimization.quotientMachine;
 
-  if (typeof beginHistoryTransaction === 'function') {
-    beginHistoryTransaction('Minimizar autómata de Moore');
-  }
+  beginHistoryTransaction('Minimizar autómata de Moore');
   appState.states = qm.states;
   appState.transitions = qm.transitions;
   appState.annotations = [];
-  if (typeof rebuildStateMap === 'function') rebuildStateMap();
+  rebuildStateMap();
   if (geometryCache?.clear) geometryCache.clear();
-  if (typeof clearSelection === 'function') clearSelection();
-  if (typeof commitHistoryTransaction === 'function') {
-    commitHistoryTransaction('Minimizar autómata de Moore');
-  }
-  if (typeof renderAll === 'function') renderAll();
-  if (typeof fitDiagramToScreen === 'function') fitDiagramToScreen();
-  if (typeof autoSaveToStorage === 'function') autoSaveToStorage();
+  clearSelection();
+  commitHistoryTransaction('Minimizar autómata de Moore');
+  renderAll();
+  fitDiagramToScreen();
+  autoSaveToStorage();
 
   closeMinimizer();
   toast('Autómata minimizado aplicado al lienzo');
@@ -984,7 +977,7 @@ window.MooreFeatures = {
     if (typeof appState !== 'undefined') {
       appState.tabletMode = !!val;
       appState.tabletModeOverride = !!val;
-      if (typeof syncTabletModeUI === 'function') syncTabletModeUI();
+      syncTabletModeUI();
     }
   },
   isTabletMode: () => (typeof appState !== 'undefined' ? !!appState.tabletMode : false)

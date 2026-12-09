@@ -44,7 +44,7 @@ export function updateViewportTransform() {
   if (gridTransformLayer) gridTransformLayer.setAttribute('transform', `translate(${x}, ${y}) scale(${scale})`);
   const btnReset = document.getElementById('btn-zoom-reset');
   if (btnReset) btnReset.textContent = `${Math.round(scale * 100)}%`;
-  if (typeof renderMinimap === 'function') renderMinimap();
+  renderMinimap();
 }
 
 export function applyGridMode() {
@@ -78,8 +78,8 @@ export function renderAll() {
   renderTransitions();
   renderStates();
   renderHandles();
-  if (typeof renderSmartGuides === 'function') renderSmartGuides();
-  if (typeof syncInspectorUI === 'function') syncInspectorUI();
+  renderSmartGuides();
+  syncInspectorUI();
 }
 
 function renderAnnotations() {

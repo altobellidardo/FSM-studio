@@ -26,7 +26,7 @@ export function calculateDiagramBounds() {
 
   // 1. States + Initial Arrow
   appState.states.forEach(s => {
-    if (typeof isStateInCollapsedGroup === 'function' && isStateInCollapsedGroup(s.id)) return;
+    if (isStateInCollapsedGroup(s.id)) return;
     const r = s.r || 38;
     minX = Math.min(minX, s.x - r);
     maxX = Math.max(maxX, s.x + r);

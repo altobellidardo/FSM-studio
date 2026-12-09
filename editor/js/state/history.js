@@ -149,9 +149,9 @@ function jumpToHistoryIndex(index, isUndoRedoMode = null) {
   appState.annotations = norm.annotations;
   appState.alphabet = norm.alphabet;
   rebuildStateMap();
-  if (typeof clearSelection === 'function') clearSelection();
-  if (typeof renderAll === 'function') renderAll();
-  if (typeof renderAlphabetUI === 'function') renderAlphabetUI();
+  clearSelection();
+  renderAll();
+  renderAlphabetUI();
   updateUndoRedoButtons();
   renderHistoryTimeline();
   autoSaveToStorage();

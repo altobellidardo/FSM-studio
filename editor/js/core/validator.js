@@ -185,14 +185,16 @@ function validateMoore(project) {
 
   const reachable = new Set();
   if (initialStates.length === 1) {
-    const queue = [String(initialStates[0].id)];
-    while (queue.length) {
-      const current = queue.shift();
-      if (reachable.has(current)) continue;
-      reachable.add(current);
+    const initialId = String(initialStates[0].id);
+    const queue = [initialId];
+    reachable.add(initialId);
+    for (let cursor = 0; cursor < queue.length; cursor++) {
+      const current = queue[cursor];
       const list = outgoing.get(current) || [];
       list.forEach(edge => {
-        if (!reachable.has(edge.to)) queue.push(edge.to);
+        if (reachable.has(edge.to)) return;
+        reachable.add(edge.to);
+        queue.push(edge.to);
       });
     }
     states.forEach((state, index) => {

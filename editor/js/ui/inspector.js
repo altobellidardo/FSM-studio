@@ -135,7 +135,7 @@ export function syncInspectorUI() {
   inspTrans.classList.add('hidden');
   inspAnn.classList.add('hidden');
   inspMulti.classList.add('hidden');
-  if (typeof renderTransitionAlphabetPalette === 'function') renderTransitionAlphabetPalette();
+  renderTransitionAlphabetPalette();
 
   const selectionCounts = countSelection(appState.selIds, appState.selTransIds, appState.selAnnIds);
   const totalSelected = selectionCounts.total;
@@ -328,7 +328,7 @@ export function syncInspectorUI() {
     if (!tr) return;
     inspTrans.classList.remove('hidden');
     document.getElementById('inp-trans-label').value = tr.label || '';
-    if (typeof renderTransitionAlphabetPalette === 'function') renderTransitionAlphabetPalette();
+    renderTransitionAlphabetPalette();
 
     const curWidth = tr.strokeWidth || 2.5;
     document.getElementById('rng-trans-width').value = curWidth;
@@ -665,7 +665,7 @@ export function initInspectorListeners() {
   const btnToggleFold = document.getElementById('btn-toggle-group-collapse');
   if (btnToggleFold) {
     btnToggleFold.addEventListener('click', () => {
-      if (appState.selectedAnnId && typeof toggleGroupFold === 'function') {
+      if (appState.selectedAnnId) {
         toggleGroupFold(appState.selectedAnnId);
       }
     });
@@ -686,7 +686,7 @@ export function initInspectorListeners() {
   const btnGroupSel = document.getElementById('btn-group-selection');
   if (btnGroupSel) {
     btnGroupSel.addEventListener('click', () => {
-      if (typeof createGroupWithSelection === 'function') createGroupWithSelection();
+      createGroupWithSelection();
     });
   }
 
@@ -709,14 +709,12 @@ export function initInspectorListeners() {
       const parts = [];
       if (added.length) parts.push(`Se agregarán ${added.length}: ${shortList(added)}.`);
       if (removed.length) parts.push(`Se quitarán ${removed.length}: ${shortList(removed)}.`);
-      if (typeof openConfirmModal === 'function') {
-        openConfirmModal('Actualizar miembros del subdiagrama', parts.join(' '), () => {
-          ann.memberIds = proposedIds;
-          pushHistoryStep('Actualizar miembros del subdiagrama');
-          scheduleRender();
-          showToast(`${ann.memberIds.length} estados actualizados como miembros`);
-        });
-      }
+      openConfirmModal('Actualizar miembros del subdiagrama', parts.join(' '), () => {
+        ann.memberIds = proposedIds;
+        pushHistoryStep('Actualizar miembros del subdiagrama');
+        scheduleRender();
+        showToast(`${ann.memberIds.length} estados actualizados como miembros`);
+      });
     });
   }
 

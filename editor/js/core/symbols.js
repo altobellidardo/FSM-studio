@@ -1,3 +1,5 @@
+import { LIMITS } from './sanitize.js';
+
 /*
  * Alphabet and transition-label symbol parsing.
  * Single source of truth: validator, simulator, minimizer, tables and exports
@@ -11,8 +13,8 @@
  * Pure functions: never touch the DOM, never mutate their arguments.
  */
 const MAX_RANGE_SPAN = 512;
-const MAX_ALPHABET_SIZE = 64;
-const MAX_SYMBOL_LENGTH = 16;
+const MAX_ALPHABET_SIZE = LIMITS.alphabet;
+const MAX_SYMBOL_LENGTH = LIMITS.symbol;
 
 const NUMERIC_RANGE = /^(\d+)\s*-\s*(\d+)$/;
 const LETTER_RANGE = /^([A-Za-z])\s*-\s*([A-Za-z])$/;
