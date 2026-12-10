@@ -44,7 +44,7 @@ function assertModuleGraphIsClosed() {
     if (!existsSync(path)) throw new Error(`Missing module: ${file}`);
     const source = readFileSync(path, 'utf8');
 
-    for (const match of source.matchAll(/^(?:import|export)(?:[^'\n]*?\bfrom\s*)?\s+'([^']+)';/gm)) {
+    for (const match of source.matchAll(/^\s*(?:import|export)\s+(?:[\s\S]*?\sfrom\s*)?['"]([^'"]+)['"];?/gm)) {
       stack.push(posix.normalize(posix.join(posix.dirname(file), match[1])));
     }
   }

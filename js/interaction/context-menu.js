@@ -15,7 +15,7 @@ import {
   openLabelEditor,
   toggleGroupFold
 } from '../ui/modals.js';
-import { setMode } from './shortcuts.js';
+import { setMode } from './mode.js';
 
 const contextMenu = document.getElementById('context-menu');
 

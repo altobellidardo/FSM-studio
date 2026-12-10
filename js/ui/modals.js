@@ -1,10 +1,9 @@
 /*
  * FSM-studio - Modal Dialogs, Presentation Mode, Search & Table Tools
  */
-import * as core from '../core/index.js';
 import { escapeHtml } from '../core/sanitize.js';
 import { renumberStates } from '../core/arrange.js';
-import { buildMooreTable, formatTableCell, tableToCsv, tableToLatex, tableToMarkdown } from '../core/table-export.js';
+import { formatTableCell, tableToCsv, tableToLatex, tableToMarkdown } from '../core/table-export.js';
 import {
   computeTransitionGeometry,
   geometryCache,
@@ -24,11 +23,15 @@ import {
   drafts,
   flushDraft,
   latestDraftId,
-  persistDrafts
+  persistDrafts,
+  reportStorageError
 } from '../state/storage.js';
 import { renderAlphabetUI } from './alphabet.js';
 import { showToast } from './dom.js';
 import { clearSelection, selectAnnotation, selectState, selectTransition } from './inspector.js';
+import { createCurrentMooreTable, renderMooreTable } from './moore-table.js';
+
+export { renderMooreTable } from './moore-table.js';
 
 /* ------------------------------------------------------------------ */
 /* 1. Label and Annotation Inline Editors                             */
@@ -937,62 +940,6 @@ export function closeTableModal() {
   tableModal.classList.remove('flex');
 }
 
-/**
- * Σ handling for tables: the declared alphabet wins, legacy projects derive it
- * from the labels. Both paths come from the shared FsmStudioCore parser.
- */
-function alphabetSymbols() {
-  const api = core;
-  if (typeof api.alphabetOf === 'function') {
-    return api.alphabetOf({ alphabet: appState.alphabet, transitions: appState.transitions });
-  }
-  return [];
-}
-
-function transitionSymbols(transition) {
-  const api = core;
-  if (typeof api.expandSymbols === 'function') return api.expandSymbols(transition?.label);
-  return String(transition?.label || '')
-    .split(/[,/]/)
-    .map(part => part.trim())
-    .filter(Boolean);
-}
-
-export function renderMooreTable() {
-  const content = document.getElementById('table-modal-content');
-  if (!content) return;
-  if (appState.states.length === 0) {
-    content.innerHTML =
-      '<div class="text-xs text-slate-400 py-6 text-center">El diagrama no tiene estados para tabular</div>';
-    return;
-  }
-  const inputs = alphabetSymbols();
-  if (inputs.length === 0) inputs.push('0', '1');
-  const table = buildMooreTable(appState.states, appState.transitions, inputs, transitionSymbols);
-  const cellClass = 'p-2 border border-slate-200 dark:border-slate-700';
-
-  let html = `<table class="w-full text-xs border-collapse border border-slate-200 dark:border-slate-800">
-    <thead class="bg-slate-50 dark:bg-slate-800 font-bold text-slate-700 dark:text-slate-200">
-      <tr>
-        <th class="${cellClass}">Estado Actual (q)</th>
-        <th class="${cellClass}">Salida Moore (λ)</th>
-        ${table.alphabet.map(input => `<th class="${cellClass}">Próx. Estado (X=${escapeHtml(input)})</th>`).join('')}
-      </tr>
-    </thead>
-    <tbody>`;
-
-  for (const row of table.rows) {
-    html += `<tr class="hover:bg-slate-50/50">
-      <td class="${cellClass} font-mono font-bold">${escapeHtml(row.name)}</td>
-      <td class="${cellClass} font-mono text-center">${escapeHtml(row.output)}</td>
-      ${row.next.map(targets => `<td class="${cellClass} font-mono text-center">${escapeHtml(formatTableCell(targets))}</td>`).join('')}
-    </tr>`;
-  }
-
-  html += '</tbody></table>';
-  content.innerHTML = html;
-}
-
 /* ------------------------------------------------------------------ */
 /* 7. Drafts & Project Modal                                          */
 /* ------------------------------------------------------------------ */
@@ -1022,7 +969,9 @@ export function openDraft(id, fit) {
   scheduleRender();
   renderAlphabetUI();
   if (fit) fitDiagramToScreen();
-  persistDrafts();
+  persistDrafts().catch(error => {
+    reportStorageError('Could not save the opened project.', error);
+  });
 }
 
 export function createDraft(name, states, transitions, annotations, savedViews, alphabet) {
@@ -1044,14 +993,18 @@ export function createDraft(name, states, transitions, annotations, savedViews, 
 }
 
 function deleteDraft(id) {
-  deleteDraftFromIDB(id);
+  deleteDraftFromIDB(id).catch(error => {
+    reportStorageError('Could not delete the project.', error);
+  });
   delete drafts.items[id];
   if (id === drafts.currentId) {
     const next = latestDraftId();
     if (next) openDraft(next, false);
     else createDraft('Diagrama nuevo', [], [], [], []);
   }
-  persistDrafts();
+  persistDrafts().catch(error => {
+    reportStorageError('Could not save the updated project list.', error);
+  });
   renderProjectModal();
 }
 
@@ -1392,10 +1345,7 @@ export function initModalsUI() {
         return;
       }
 
-      const alphabet = alphabetSymbols();
-      if (!alphabet.length) alphabet.push('0', '1');
-
-      const table = buildMooreTable(appState.states, appState.transitions, alphabet, transitionSymbols);
+      const { alphabet, table } = createCurrentMooreTable();
 
       if (fmt === 'csv') {
         const blob = new Blob([`\uFEFF${tableToCsv(table)}`], { type: 'text/csv;charset=utf-8' });

@@ -11,6 +11,7 @@ import { closeColorPicker } from '../ui/color-picker.js';
 import { showToast } from '../ui/dom.js';
 import { closeExportPreview } from '../ui/export.js';
 import { clearSelection, deleteSelectedElements, selectAllStates } from '../ui/inspector.js';
+import { setMode } from './mode.js';
 import {
   closeConfirmModal,
   closeProject,
@@ -27,6 +28,8 @@ import {
   togglePresentationFullscreen
 } from '../ui/modals.js';
 import { closeContextMenu } from './context-menu.js';
+
+export { setMode } from './mode.js';
 
 let clipboardData = null;
 let pasteCount = 0;
@@ -81,17 +84,6 @@ function pasteClipboard() {
   pushHistoryStep('Pegar selección');
   scheduleRender();
   showToast('Pegado');
-}
-
-export function setMode(newMode) {
-  appState.mode = newMode;
-  document.querySelectorAll('.mode-btn').forEach(btn => {
-    const isCurrent = btn.dataset.mode === newMode;
-    btn.classList.toggle('on', isCurrent);
-    btn.classList.toggle('bg-indigo-600', isCurrent);
-    btn.classList.toggle('text-white', isCurrent);
-    btn.classList.toggle('shadow-md', isCurrent);
-  });
 }
 
 const btnMultiToggle = document.getElementById('btn-multi');

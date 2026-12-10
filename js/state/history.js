@@ -2,10 +2,7 @@
  * FSM-studio - Atomic Transactions & History Engine
  */
 import { escapeHtml } from '../core/sanitize.js';
-import { renderAll } from '../diagram/renderer.js';
-import { renderAlphabetUI } from '../ui/alphabet.js';
 import { showToast } from '../ui/dom.js';
-import { clearSelection } from '../ui/inspector.js';
 import { appState, normalizeProjectData, rebuildStateMap, stateMap, uid } from './model.js';
 import { autoSaveToStorage } from './storage.js';
 
@@ -16,6 +13,19 @@ export const historyStack = {
 };
 
 let activeTransaction = null;
+let uiHandlers = null;
+
+export function setHistoryUIHandlers(handlers) {
+  if (
+    !handlers ||
+    typeof handlers.clearSelection !== 'function' ||
+    typeof handlers.renderDiagram !== 'function' ||
+    typeof handlers.renderAlphabet !== 'function'
+  ) {
+    throw new TypeError('History UI handlers must provide selection, diagram, and alphabet renderers.');
+  }
+  uiHandlers = handlers;
+}
 
 export function beginHistoryTransaction(actionName) {
   if (activeTransaction) return;
@@ -149,9 +159,10 @@ function jumpToHistoryIndex(index, isUndoRedoMode = null) {
   appState.annotations = norm.annotations;
   appState.alphabet = norm.alphabet;
   rebuildStateMap();
-  clearSelection();
-  renderAll();
-  renderAlphabetUI();
+  if (!uiHandlers) throw new Error('History UI handlers have not been initialized.');
+  uiHandlers.clearSelection();
+  uiHandlers.renderDiagram();
+  uiHandlers.renderAlphabet();
   updateUndoRedoButtons();
   renderHistoryTimeline();
   autoSaveToStorage();

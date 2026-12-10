@@ -14,7 +14,7 @@ import { pushHistoryStep } from '../state/history.js';
 import { appState } from '../state/model.js';
 import { autoSaveToStorage } from '../state/storage.js';
 import { $, hideModal, showModal, toast } from './dom.js';
-import { renderMooreTable } from './modals.js';
+import { renderMooreTable } from './moore-table.js';
 
 const modal = $('alphabet-modal');
 const chipsHost = $('alphabet-chips');

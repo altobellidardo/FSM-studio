@@ -7,127 +7,41 @@ import { countSelection, describeSelection, diffSelection, formatNameList, mixed
 import { geometryCache, getGroupMemberStates, isPointInsideBox } from '../diagram/geometry.js';
 import { renderAll, scheduleRender } from '../diagram/renderer.js';
 import { pushHistoryStep } from '../state/history.js';
-import { appState, rebuildStateMap, stateMap } from '../state/model.js';
+import { appState, stateMap } from '../state/model.js';
 import { renderTransitionAlphabetPalette } from './alphabet.js';
 import { cpSet } from './color-picker.js';
 import { bindLiveNumeric, bindLiveText } from './controls.js';
 import { showToast } from './dom.js';
-import { createGroupWithSelection, openConfirmModal, toggleGroupFold } from './modals.js';
+import { deleteSelectedElements } from './selection.js';
+
+export {
+  clearSelection,
+  deleteSelectedElements,
+  selectAllStates,
+  selectAnnotation,
+  selectState,
+  selectTransition,
+  toggleAnnotation,
+  toggleState,
+  toggleTransition
+} from './selection.js';
+
+let modalActions = null;
+
+export function setInspectorModalActions(actions) {
+  modalActions = actions;
+}
+
+function getModalActions() {
+  if (!modalActions) throw new Error('Inspector modal actions have not been initialized.');
+  return modalActions;
+}
 
 const inspectorPanel = document.getElementById('inspector-panel');
 const inspState = document.getElementById('insp-state');
 const inspTrans = document.getElementById('insp-trans');
 const inspAnn = document.getElementById('insp-ann');
 const inspMulti = document.getElementById('insp-multi');
-
-export function selectState(id) {
-  appState.selIds.clear();
-  appState.selTransIds.clear();
-  appState.selAnnIds.clear();
-  appState.selIds.add(id);
-  appState.selectedStateId = id;
-  appState.selectedTransId = null;
-  appState.selectedAnnId = null;
-  scheduleRender();
-}
-
-export function toggleState(id) {
-  appState.selTransIds.clear();
-  appState.selAnnIds.clear();
-  if (appState.selIds.has(id)) appState.selIds.delete(id);
-  else appState.selIds.add(id);
-  appState.selectedStateId = appState.selIds.size === 1 ? Array.from(appState.selIds)[0] : null;
-  scheduleRender();
-}
-
-export function selectTransition(id) {
-  appState.selIds.clear();
-  appState.selTransIds.clear();
-  appState.selAnnIds.clear();
-  appState.selTransIds.add(id);
-  appState.selectedTransId = id;
-  appState.selectedStateId = null;
-  appState.selectedAnnId = null;
-  scheduleRender();
-}
-
-export function toggleTransition(id) {
-  appState.selIds.clear();
-  appState.selAnnIds.clear();
-  if (appState.selTransIds.has(id)) appState.selTransIds.delete(id);
-  else appState.selTransIds.add(id);
-  appState.selectedTransId = appState.selTransIds.size === 1 ? Array.from(appState.selTransIds)[0] : null;
-  scheduleRender();
-}
-
-export function selectAnnotation(id) {
-  appState.selIds.clear();
-  appState.selTransIds.clear();
-  appState.selAnnIds.clear();
-  appState.selAnnIds.add(id);
-  appState.selectedAnnId = id;
-  appState.selectedStateId = null;
-  appState.selectedTransId = null;
-  scheduleRender();
-}
-
-export function toggleAnnotation(id) {
-  appState.selIds.clear();
-  appState.selTransIds.clear();
-  if (appState.selAnnIds.has(id)) appState.selAnnIds.delete(id);
-  else appState.selAnnIds.add(id);
-  appState.selectedAnnId = appState.selAnnIds.size === 1 ? Array.from(appState.selAnnIds)[0] : null;
-  scheduleRender();
-}
-
-export function clearSelection() {
-  appState.selIds.clear();
-  appState.selTransIds.clear();
-  appState.selAnnIds.clear();
-  appState.selectedStateId = null;
-  appState.selectedTransId = null;
-  appState.selectedAnnId = null;
-  scheduleRender();
-}
-
-export function deleteSelectedElements() {
-  const nS = appState.selIds.size,
-    nT = appState.selTransIds.size,
-    nA = appState.selAnnIds.size;
-  if (nS + nT + nA === 0) return;
-  if (nS) {
-    const deletedStateIds = new Set(appState.selIds);
-    appState.states = appState.states.filter(s => !appState.selIds.has(s.id));
-    appState.transitions = appState.transitions.filter(t => !appState.selIds.has(t.from) && !appState.selIds.has(t.to));
-    appState.annotations.forEach(a => {
-      if (a.type === 'group-box' && Array.isArray(a.memberIds)) {
-        a.memberIds = a.memberIds.filter(id => !deletedStateIds.has(id));
-      }
-    });
-    rebuildStateMap();
-  }
-  if (nT) appState.transitions = appState.transitions.filter(t => !appState.selTransIds.has(t.id));
-  if (nA) appState.annotations = appState.annotations.filter(a => !appState.selAnnIds.has(a.id));
-  geometryCache.clear();
-  clearSelection();
-  const parts = [];
-  if (nS) parts.push(`${nS} estado(s)`);
-  if (nT) parts.push(`${nT} flecha(s)`);
-  if (nA) parts.push(`${nA} anotación(es)`);
-  pushHistoryStep(`Eliminar ${parts.join(', ')}`);
-  scheduleRender();
-}
-
-export function selectAllStates() {
-  if (!appState.states.length) return;
-  appState.selIds = new Set(appState.states.map(s => s.id));
-  appState.selTransIds.clear();
-  appState.selAnnIds.clear();
-  appState.selectedStateId = appState.selIds.size === 1 ? appState.states[0].id : null;
-  appState.selectedTransId = null;
-  appState.selectedAnnId = null;
-  scheduleRender();
-}
 
 export function syncInspectorUI() {
   if (!inspectorPanel || !inspState || !inspTrans || !inspAnn || !inspMulti) return;
@@ -669,7 +583,7 @@ export function initInspectorListeners() {
   if (btnToggleFold) {
     btnToggleFold.addEventListener('click', () => {
       if (appState.selectedAnnId) {
-        toggleGroupFold(appState.selectedAnnId);
+        getModalActions().toggleGroupFold(appState.selectedAnnId);
       }
     });
   }
@@ -689,7 +603,7 @@ export function initInspectorListeners() {
   const btnGroupSel = document.getElementById('btn-group-selection');
   if (btnGroupSel) {
     btnGroupSel.addEventListener('click', () => {
-      createGroupWithSelection();
+      getModalActions().createGroupWithSelection();
     });
   }
 
@@ -712,7 +626,7 @@ export function initInspectorListeners() {
       const parts = [];
       if (added.length) parts.push(`Se agregarán ${added.length}: ${shortList(added)}.`);
       if (removed.length) parts.push(`Se quitarán ${removed.length}: ${shortList(removed)}.`);
-      openConfirmModal('Actualizar miembros del subdiagrama', parts.join(' '), () => {
+      getModalActions().openConfirmModal('Actualizar miembros del subdiagrama', parts.join(' '), () => {
         ann.memberIds = proposedIds;
         pushHistoryStep('Actualizar miembros del subdiagrama');
         scheduleRender();

@@ -2,10 +2,10 @@
  * FSM-studio - Main Application Bootstrap & Orchestrator
  */
 import { updateSmartGuidesBtn } from './diagram/guides.js';
-import { applyGridMode } from './diagram/renderer.js';
+import { applyGridMode, renderAll, setInspectorSyncHandler } from './diagram/renderer.js';
 import { isTabletDevice, syncTabletModeUI } from './interaction/pointer.js';
 import { initShortcutsUI } from './interaction/shortcuts.js';
-import { initHistoryUI } from './state/history.js';
+import { initHistoryUI, setHistoryUIHandlers } from './state/history.js';
 import { appState } from './state/model.js';
 import {
   drafts,
@@ -13,14 +13,28 @@ import {
   latestDraftId,
   loadDraftsFromIDB,
   migrateLegacyLocalStorage,
-  migrateLocalStorageToIDB
+  migrateLocalStorageToIDB,
+  setProjectListRenderer
 } from './state/storage.js';
-import { initAlphabetUI } from './ui/alphabet.js';
+import { initAlphabetUI, renderAlphabetUI } from './ui/alphabet.js';
 import { initColorPickerButtons } from './ui/color-picker.js';
 import { showToast } from './ui/dom.js';
 import { initExportUI } from './ui/export.js';
-import { initInspectorListeners } from './ui/inspector.js';
-import { initModalsUI, loadSampleMooreMachine, openDraft } from './ui/modals.js';
+import { clearSelection, initInspectorListeners, setInspectorModalActions, syncInspectorUI } from './ui/inspector.js';
+import * as modals from './ui/modals.js';
+
+setInspectorSyncHandler(syncInspectorUI);
+setHistoryUIHandlers({ clearSelection, renderDiagram: renderAll, renderAlphabet: renderAlphabetUI });
+setInspectorModalActions({
+  createGroupWithSelection: modals.createGroupWithSelection,
+  openConfirmModal: modals.openConfirmModal,
+  toggleGroupFold: modals.toggleGroupFold
+});
+setProjectListRenderer(modals.renderProjectModal);
+
+window.addEventListener('fsm-studio:storage-error', () => {
+  showToast('No se pudieron guardar o cargar los proyectos en este navegador');
+});
 
 window.addEventListener(
   'pointerdown',
@@ -61,7 +75,7 @@ window.addEventListener('DOMContentLoaded', async () => {
   initInspectorListeners();
   initAlphabetUI();
   initExportUI();
-  initModalsUI();
+  modals.initModalsUI();
   initShortcutsUI();
 
   // Initial state setup
@@ -80,9 +94,9 @@ window.addEventListener('DOMContentLoaded', async () => {
 
   const latestId = latestDraftId();
   if (latestId && drafts.items[latestId]) {
-    openDraft(latestId, true);
+    modals.openDraft(latestId, true);
   } else {
-    loadSampleMooreMachine();
+    modals.loadSampleMooreMachine();
   }
 
   window.__fsmStudioReady = true;

@@ -7,6 +7,7 @@ import { normalizeProjectData } from '../js/state/model.js';
 import { validateMoore } from '../js/core/validator.js';
 import { simulateMoore, tokenizeWord } from '../js/core/simulator.js';
 import { minimizeMoore } from '../js/core/minimizer.js';
+import { waitForTransaction } from '../js/state/idb-transaction.js';
 import {
   expandSymbols,
   parseLabel,
@@ -78,6 +79,40 @@ describe('sanitize helpers', () => {
     expect(clamp('12', 0, 10, 3)).toBe(10);
     expect(clamp(Infinity, 0, 10, 3)).toBe(3);
     expect(clamp('nope', 0, 10, 3)).toBe(3);
+  });
+});
+
+describe('IndexedDB transaction completion', () => {
+  test('resolves only when the transaction completes', async () => {
+    const transaction = { error: null };
+    let completed = false;
+    const result = waitForTransaction(transaction, 'Could not save.').then(() => {
+      completed = true;
+    });
+
+    expect(completed).toBe(false);
+    transaction.oncomplete();
+    await result;
+    expect(completed).toBe(true);
+  });
+
+  test('rejects when a transaction fails', async () => {
+    const failure = new Error('disk error');
+    const transaction = { error: failure };
+    const result = waitForTransaction(transaction, 'Could not save.');
+
+    transaction.onerror();
+
+    await expect(result).rejects.toBe(failure);
+  });
+
+  test('rejects when a transaction aborts without an error', async () => {
+    const transaction = { error: null };
+    const result = waitForTransaction(transaction, 'Could not save.');
+
+    transaction.onabort();
+
+    await expect(result).rejects.toThrow('Could not save. (aborted)');
   });
 });
 

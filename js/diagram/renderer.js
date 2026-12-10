@@ -2,7 +2,6 @@
  * FSM-studio - RAF-Based Incremental SVG Rendering Engine
  */
 import { appState, stateMap } from '../state/model.js';
-import { syncInspectorUI } from '../ui/inspector.js';
 import {
   HEX_RE,
   annotationsBackLayer,
@@ -13,7 +12,6 @@ import {
   fillInk,
   getCollapsedGroupPillBounds,
   getGroupMemberStates,
-  gridTransformLayer,
   handlesLayer,
   hexToRgb,
   infiniteGridRect,
@@ -21,13 +19,22 @@ import {
   isDark,
   isStateInCollapsedGroup,
   statesLayer,
-  transitionsLayer,
-  viewport
+  transitionsLayer
 } from './geometry.js';
 import { renderSmartGuides } from './guides.js';
 import { renderMinimap } from './minimap.js';
+import { setMinimapRenderer, updateViewportTransform } from './viewport.js';
+
+export { updateViewportTransform } from './viewport.js';
 
 let renderScheduled = false;
+let syncInspector = null;
+setMinimapRenderer(renderMinimap);
+
+export function setInspectorSyncHandler(handler) {
+  if (typeof handler !== 'function') throw new TypeError('Inspector sync handler must be a function.');
+  syncInspector = handler;
+}
 
 export function scheduleRender() {
   if (renderScheduled) return;
@@ -36,15 +43,6 @@ export function scheduleRender() {
     renderScheduled = false;
     renderAll();
   });
-}
-
-export function updateViewportTransform() {
-  const { x, y, scale } = appState.view;
-  if (viewport) viewport.setAttribute('transform', `translate(${x}, ${y}) scale(${scale})`);
-  if (gridTransformLayer) gridTransformLayer.setAttribute('transform', `translate(${x}, ${y}) scale(${scale})`);
-  const btnReset = document.getElementById('btn-zoom-reset');
-  if (btnReset) btnReset.textContent = `${Math.round(scale * 100)}%`;
-  renderMinimap();
 }
 
 export function applyGridMode() {
@@ -79,7 +77,8 @@ export function renderAll() {
   renderStates();
   renderHandles();
   renderSmartGuides();
-  syncInspectorUI();
+  if (!syncInspector) throw new Error('Inspector sync handler has not been initialized.');
+  syncInspector();
 }
 
 function renderAnnotations() {

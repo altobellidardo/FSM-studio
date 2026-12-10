@@ -4,7 +4,7 @@
 import { appState } from '../state/model.js';
 import { showToast } from '../ui/dom.js';
 import { getCollapsedGroupPillBounds, isStateInCollapsedGroup, screenToWorld, svg } from './geometry.js';
-import { updateViewportTransform } from './renderer.js';
+import { updateViewportTransform } from './viewport.js';
 
 const minimapPanel = document.getElementById('minimap-panel');
 const minimapSvg = document.getElementById('minimap-svg');

@@ -1,8 +1,8 @@
 /*
  * FSM-studio - IndexedDB Storage & BroadcastChannel Sync
  */
-import { renderProjectModal } from '../ui/modals.js';
 import { appState } from './model.js';
+import { waitForTransaction } from './idb-transaction.js';
 
 export let drafts = { currentId: null, items: {} };
 let saveTimer = null;
@@ -19,6 +19,17 @@ const LOCAL_STORAGE_KEY_MIGRATIONS = [
 ];
 let dbInstance = null;
 let broadcastChannel = null;
+let renderProjectList = null;
+
+export function setProjectListRenderer(renderer) {
+  if (typeof renderer !== 'function') throw new TypeError('Project list renderer must be a function.');
+  renderProjectList = renderer;
+}
+
+export function reportStorageError(message, error) {
+  console.error(message, error);
+  window.dispatchEvent(new CustomEvent('fsm-studio:storage-error', { detail: { message, error } }));
+}
 
 try {
   if ('BroadcastChannel' in window) {
@@ -91,9 +102,7 @@ function readDraftRecords(database) {
       request.onsuccess = () => {
         records = Array.isArray(request.result) ? request.result : [];
       };
-      transaction.oncomplete = () => resolve(records);
-      transaction.onerror = () => reject(transaction.error || new Error('Could not read saved projects.'));
-      transaction.onabort = () => reject(transaction.error || new Error('Reading saved projects was aborted.'));
+      waitForTransaction(transaction, 'Could not read saved projects.').then(() => resolve(records), reject);
     } catch (error) {
       reject(error);
     }
@@ -101,20 +110,12 @@ function readDraftRecords(database) {
 }
 
 function writeDraftRecords(database, records) {
-  return new Promise((resolve, reject) => {
-    try {
-      const transaction = database.transaction(STORE_NAME, 'readwrite');
-      const store = transaction.objectStore(STORE_NAME);
-      records.forEach(record => {
-        store.put(record);
-      });
-      transaction.oncomplete = resolve;
-      transaction.onerror = () => reject(transaction.error || new Error('Could not migrate saved projects.'));
-      transaction.onabort = () => reject(transaction.error || new Error('Migrating saved projects was aborted.'));
-    } catch (error) {
-      reject(error);
-    }
+  const transaction = database.transaction(STORE_NAME, 'readwrite');
+  const store = transaction.objectStore(STORE_NAME);
+  records.forEach(record => {
+    store.put(record);
   });
+  return waitForTransaction(transaction, 'Could not migrate saved projects.');
 }
 
 function deleteLegacyDatabase() {
@@ -173,21 +174,24 @@ export function initIndexedDB() {
             resolve(dbInstance);
           })
           .catch(error => {
-            console.error('Could not migrate projects from the previous product database.', error);
+            reportStorageError('Could not migrate projects from the previous product database.', error);
             database.close();
             dbInstance = null;
             resolve(null);
           });
       };
       req.onerror = () => {
+        reportStorageError('Could not open the project database.', req.error);
         dbInstance = null;
         resolve(null);
       };
       req.onblocked = () => {
+        reportStorageError('Opening the project database is blocked by another tab.', req.error);
         dbInstance = null;
         resolve(null);
       };
-    } catch {
+    } catch (error) {
+      reportStorageError('Could not initialize the project database.', error);
       dbInstance = null;
       resolve(null);
     }
@@ -205,96 +209,67 @@ export async function migrateLocalStorageToIDB() {
         }
       }
     }
-  } catch {}
+  } catch (error) {
+    reportStorageError('Could not migrate browser-saved projects into IndexedDB.', error);
+  }
 }
 
-function saveDraftToIDB(draft) {
-  return new Promise(resolve => {
-    if (!dbInstance) {
-      try {
-        drafts.items[draft.id] = draft;
-        localStorage.setItem('fsm_studio_drafts_v2', JSON.stringify(drafts));
-      } catch {}
-      resolve();
-      return;
-    }
-    try {
-      const tx = dbInstance.transaction(STORE_NAME, 'readwrite');
-      const store = tx.objectStore(STORE_NAME);
-      store.put(draft);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => resolve();
-    } catch {
-      try {
-        drafts.items[draft.id] = draft;
-        localStorage.setItem('fsm_studio_drafts_v2', JSON.stringify(drafts));
-      } catch (_) {}
-      resolve();
-    }
-  });
+async function saveDraftToIDB(draft) {
+  if (!dbInstance) {
+    drafts.items[draft.id] = draft;
+    localStorage.setItem('fsm_studio_drafts_v2', JSON.stringify(drafts));
+    return;
+  }
+  const transaction = dbInstance.transaction(STORE_NAME, 'readwrite');
+  transaction.objectStore(STORE_NAME).put(draft);
+  await waitForTransaction(transaction, 'Could not save the project.');
 }
 
-export function deleteDraftFromIDB(id) {
-  return new Promise(resolve => {
-    if (!dbInstance) {
-      delete drafts.items[id];
-      try {
-        localStorage.setItem('fsm_studio_drafts_v2', JSON.stringify(drafts));
-      } catch {}
-      resolve();
-      return;
-    }
-    try {
-      const tx = dbInstance.transaction(STORE_NAME, 'readwrite');
-      const store = tx.objectStore(STORE_NAME);
-      store.delete(id);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => resolve();
-    } catch {
-      delete drafts.items[id];
-      try {
-        localStorage.setItem('fsm_studio_drafts_v2', JSON.stringify(drafts));
-      } catch (_) {}
-      resolve();
-    }
-  });
+export async function deleteDraftFromIDB(id) {
+  if (!dbInstance) {
+    delete drafts.items[id];
+    localStorage.setItem('fsm_studio_drafts_v2', JSON.stringify(drafts));
+    return;
+  }
+  const transaction = dbInstance.transaction(STORE_NAME, 'readwrite');
+  transaction.objectStore(STORE_NAME).delete(id);
+  await waitForTransaction(transaction, 'Could not delete the project.');
 }
 
-export function loadDraftsFromIDB(renderUI = true) {
-  return new Promise(resolve => {
-    if (!dbInstance) {
-      loadDraftsStoreFallback();
-      if (renderUI) renderProjectModal();
-      resolve(drafts);
-      return;
+export async function loadDraftsFromIDB(renderUI = true) {
+  if (!dbInstance) {
+    loadDraftsStoreFallback();
+    if (renderUI) {
+      if (!renderProjectList) throw new Error('Project list renderer has not been initialized.');
+      renderProjectList();
     }
-    try {
-      const tx = dbInstance.transaction(STORE_NAME, 'readonly');
-      const store = tx.objectStore(STORE_NAME);
-      const req = store.getAll();
-      req.onsuccess = () => {
-        const items = {};
-        (req.result || []).forEach(d => {
-          items[d.id] = d;
-        });
-        drafts.items = items;
-        if (!drafts.currentId || !drafts.items[drafts.currentId]) {
-          drafts.currentId = latestDraftId();
-        }
-        if (renderUI) renderProjectModal();
-        resolve(drafts);
-      };
-      req.onerror = () => {
-        loadDraftsStoreFallback();
-        if (renderUI) renderProjectModal();
-        resolve(drafts);
-      };
-    } catch {
-      loadDraftsStoreFallback();
-      if (renderUI) renderProjectModal();
-      resolve(drafts);
+    return drafts;
+  }
+  try {
+    const transaction = dbInstance.transaction(STORE_NAME, 'readonly');
+    const request = transaction.objectStore(STORE_NAME).getAll();
+    let records = [];
+    request.onsuccess = () => {
+      records = Array.isArray(request.result) ? request.result : [];
+    };
+    await waitForTransaction(transaction, 'Could not load saved projects.');
+    const items = {};
+    records.forEach(draft => {
+      items[draft.id] = draft;
+    });
+    drafts.items = items;
+    if (!drafts.currentId || !drafts.items[drafts.currentId]) {
+      drafts.currentId = latestDraftId();
     }
-  });
+  } catch (error) {
+    reportStorageError('Could not load saved projects from IndexedDB; trying browser storage.', error);
+    loadDraftsStoreFallback();
+  }
+  if (renderUI) {
+    if (!renderProjectList) throw new Error('Project list renderer has not been initialized.');
+    renderProjectList();
+  }
+  return drafts;
 }
 
 function loadDraftsStoreFallback() {
@@ -312,7 +287,12 @@ function setDraftDot(saved) {
 export async function persistDrafts() {
   const cur = drafts.items[drafts.currentId];
   if (cur) {
-    await saveDraftToIDB(cur);
+    try {
+      await saveDraftToIDB(cur);
+    } catch (error) {
+      setDraftDot(false);
+      throw error;
+    }
     setDraftDot(true);
     if (broadcastChannel) {
       broadcastChannel.postMessage({ type: 'DRAFTS_UPDATED', id: drafts.currentId });
@@ -337,6 +317,8 @@ export function flushDraft() {
   d.alphabet = appState.alphabet;
   d.view = appState.view;
   d.updated = Date.now();
-  persistDrafts();
+  persistDrafts().catch(error => {
+    reportStorageError('Could not save the current project.', error);
+  });
 }
 window.addEventListener('pagehide', flushDraft);
