@@ -62,4 +62,4 @@ La [guía técnica](DEVELOPMENT.md) explica el formato `.moore.json`, la arquite
 
 ## Licencia
 
-Este repositorio todavía no incluye un archivo de licencia. Que el código sea público en GitHub no concede por sí solo permisos adicionales de reutilización o redistribución.
+Este proyecto está distribuido bajo la licencia [MIT](LICENSE).
