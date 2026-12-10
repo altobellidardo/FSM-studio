@@ -4,7 +4,17 @@
  * and clamps every field to the ranges used by the editor.
  */
 
-import { LIMITS, clamp, cleanBoolean, cleanColor, cleanId, cleanText, isPlainObject } from './sanitize.js';
+import {
+  LIMITS,
+  clamp,
+  cleanAnnotationText,
+  cleanAnnotationTitle,
+  cleanBoolean,
+  cleanColor,
+  cleanId,
+  cleanText,
+  isPlainObject
+} from './sanitize.js';
 import { APP_ID, FORMAT, LEGACY_APP_IDS, LEGACY_FORMATS, SCHEMA_VERSION } from './schema.js';
 import { normalizeAlphabet, sortSymbols, symbolsInUse } from './symbols.js';
 
@@ -316,11 +326,10 @@ function parseProjectFile(text) {
       y: clamp(entry.y, -BOUND, BOUND, 100),
       width: clamp(entry.width, 40, 20000, type === 'group-box' ? 280 : type === 'sticky' ? 180 : 120),
       height: clamp(entry.height, 20, 20000, type === 'group-box' ? 200 : type === 'sticky' ? 130 : 80),
-      title: cleanText(
-        entry.title !== undefined ? entry.title : type === 'group-box' ? `Grupo ${index + 1}` : '',
-        LIMITS.title
+      title: cleanAnnotationTitle(
+        entry.title !== undefined ? entry.title : type === 'group-box' ? `Grupo ${index + 1}` : ''
       ),
-      text: cleanText(entry.text, LIMITS.text),
+      text: cleanAnnotationText(entry.text),
       fill: cleanColor(entry.fill, defaultFill),
       stroke: cleanColor(entry.stroke, defaultStroke),
       strokeWidth: clamp(entry.strokeWidth, 0.5, 20, type === 'group-box' ? 1.8 : 1.5),

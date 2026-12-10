@@ -467,6 +467,8 @@ try {
     T.syncInspectorUI();
     const fillBox = document.getElementById('ann-field-fill-box');
     const strokeBox = document.getElementById('ann-field-stroke-box');
+    const annotationTitleInput = document.getElementById('inp-ann-title');
+    const annotationTextInput = document.getElementById('inp-ann-text');
     const groupFillHidden = fillBox.classList.contains('hidden');
     const groupStrokeSpan = strokeBox.style.gridColumn;
     T.selectAnnotation('sticky1');
@@ -474,11 +476,20 @@ try {
     return {
       groupFillHidden,
       groupStrokeSpan,
+      annotationTitleLimit: annotationTitleInput.maxLength,
+      annotationTextLimit: annotationTextInput.maxLength,
+      expectedAnnotationTitleLimit: window.FsmStudioCore.LIMITS.title,
+      expectedAnnotationTextLimit: window.FsmStudioCore.LIMITS.text,
       stickyFillHidden: fillBox.classList.contains('hidden')
     };
   })()`);
   assert(groupInspector.groupFillHidden, 'group box should not expose the fill color control');
   assert(groupInspector.groupStrokeSpan === '1 / -1', 'group box stroke control should span the row');
+  assert(
+    groupInspector.annotationTitleLimit === groupInspector.expectedAnnotationTitleLimit &&
+      groupInspector.annotationTextLimit === groupInspector.expectedAnnotationTextLimit,
+    'annotation inspector fields do not use the shared text limits'
+  );
   assert(!groupInspector.stickyFillHidden, 'sticky notes should keep the fill color control');
   passed++;
   console.log('✓ group box inspector hides fill color');

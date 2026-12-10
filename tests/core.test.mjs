@@ -3,6 +3,7 @@ import { LIMITS, escapeHtml, cleanText, cleanId, cleanColor, clamp } from '../js
 import { parseProjectFile } from '../js/core/import.js';
 import { APP_ID, APP_VERSION, FORMAT, SCHEMA_VERSION } from '../js/core/schema.js';
 import { serializeProject, serializeProjectText } from '../js/core/serialize.js';
+import { normalizeProjectData } from '../js/state/model.js';
 import { validateMoore } from '../js/core/validator.js';
 import { simulateMoore, tokenizeWord } from '../js/core/simulator.js';
 import { minimizeMoore } from '../js/core/minimizer.js';
@@ -237,6 +238,22 @@ describe('project import', () => {
     );
     expect(result.data.annotations[0].memberIds).toEqual(['q0']);
     expect(result.stats.droppedMembers).toBe(2);
+  });
+
+  test('applies shared annotation text limits during import and normalization', () => {
+    const annotation = {
+      id: 'a1',
+      type: 'sticky',
+      title: 'T'.repeat(LIMITS.title + 1),
+      text: 'N'.repeat(LIMITS.text + 1)
+    };
+    const imported = parseProjectFile(exportFile({ annotations: [annotation] }));
+    const normalized = normalizeProjectData([], [], [annotation]).annotations[0];
+
+    expect(imported.data.annotations[0].title.length).toBe(LIMITS.title);
+    expect(imported.data.annotations[0].text.length).toBe(LIMITS.text);
+    expect(normalized.title.length).toBe(LIMITS.title);
+    expect(normalized.text.length).toBe(LIMITS.text);
   });
 
   test('maps collapsed group ids in saved views', () => {

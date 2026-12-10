@@ -53,6 +53,14 @@ function cleanText(value, maxLength) {
   );
 }
 
+function cleanAnnotationTitle(value) {
+  return cleanText(value, LIMITS.title);
+}
+
+function cleanAnnotationText(value) {
+  return cleanText(value, LIMITS.text);
+}
+
 function cleanId(value, fallback) {
   const raw = String(value === undefined || value === null ? '' : value).trim();
   const normalized = raw.replace(/[^A-Za-z0-9_-]/g, '_').slice(0, LIMITS.id);
@@ -81,4 +89,16 @@ function cleanBoolean(value, fallback) {
   return !!fallback;
 }
 
-export { LIMITS, escapeHtml, cleanText, cleanId, finite, clamp, cleanColor, cleanBoolean, isPlainObject };
+export {
+  LIMITS,
+  escapeHtml,
+  cleanText,
+  cleanAnnotationTitle,
+  cleanAnnotationText,
+  cleanId,
+  finite,
+  clamp,
+  cleanColor,
+  cleanBoolean,
+  isPlainObject
+};

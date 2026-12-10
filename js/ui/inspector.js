@@ -405,6 +405,9 @@ function syncBinaryToDecimalInput() {
 }
 
 export function initInspectorListeners() {
+  document.getElementById('inp-ann-title').maxLength = core.LIMITS.title;
+  document.getElementById('inp-ann-text').maxLength = core.LIMITS.text;
+
   const selectedState = () => {
     const state = stateMap.get(appState.selectedStateId);
     return state ? [state] : [];
@@ -636,7 +639,7 @@ export function initInspectorListeners() {
     'inp-ann-title',
     selectedAnnotation,
     (annotation, value) => {
-      annotation.title = value;
+      annotation.title = core.cleanAnnotationTitle(value);
     },
     'Cambiar título subdiagrama'
   );
@@ -645,7 +648,7 @@ export function initInspectorListeners() {
     'inp-ann-text',
     selectedAnnotation,
     (annotation, value) => {
-      annotation.text = value;
+      annotation.text = core.cleanAnnotationText(value);
     },
     'Cambiar texto anotación'
   );
